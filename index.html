@@ -142,6 +142,52 @@
   .slot[disabled]{cursor:default}
   .slot .sub{margin-top:2px}
 
+  .foot,.help{display:none}
+  .top .btn.gray{padding:11px 14px}
+  .petstage{position:relative}
+  .petstage .eyes{transform-box:fill-box; transform-origin:center; animation:blink 4.5s infinite}
+  @keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}
+  .petstage.m-wiggle{animation:wiggle .75s ease}
+  .petstage.m-spin{animation:spin .85s ease}
+  .petstage.m-squish{animation:squish .6s ease}
+  @keyframes wiggle{0%,100%{transform:rotate(0)}20%{transform:rotate(-9deg)}45%{transform:rotate(8deg)}70%{transform:rotate(-5deg)}}
+  @keyframes spin{from{transform:rotate(0) scale(1)}50%{transform:rotate(180deg) scale(1.1)}to{transform:rotate(360deg) scale(1)}}
+  @keyframes squish{0%,100%{transform:scale(1,1)}30%{transform:scale(1.14,.84)}60%{transform:scale(.93,1.1)}}
+  .floaty{position:absolute; left:calc(50% + var(--dx,0px)); top:42%; font-size:22px; pointer-events:none; animation:floatup 1.2s ease-out forwards}
+  @keyframes floatup{0%{opacity:0; transform:translateY(0) scale(.6)}15%{opacity:1}100%{opacity:0; transform:translateY(-90px) scale(1.15)}}
+  @media (prefers-reduced-motion:reduce){.petstage .eyes,.petstage[class*="m-"],.floaty{animation:none}}
+  .card.cloud .more{display:none}
+  .notice{background:#fff; border-radius:16px; padding:14px 16px; color:var(--t2); font-size:14px; line-height:1.6; margin-bottom:14px}
+  .mycode{display:flex; justify-content:space-between; align-items:center; background:#fff; border-radius:18px; padding:14px 18px; margin-bottom:10px; max-width:560px}
+  .mycode b{font-size:24px; letter-spacing:.14em}
+  .fgroup{background:#fff; border-radius:22px; margin-bottom:12px; overflow:hidden; box-shadow:0 2px 12px rgba(0,0,0,.04)}
+  .fhead{display:flex; align-items:center; gap:12px; width:100%; padding:16px 18px; text-align:left}
+  .av{width:42px; height:42px; border-radius:50%; background:#e8f3ff; color:#1b64da; display:flex; align-items:center; justify-content:center; font-weight:800; flex:none}
+  .fn{flex:1; font-weight:800; font-size:17px}
+  .fn small{display:block; font-size:12px; color:var(--t3); font-weight:500; margin-top:2px}
+  .chev{color:var(--t3)}
+  .fbody{padding:0 14px 16px; background:var(--bg)}
+  .fbody .cards{padding-top:14px; margin-bottom:12px}
+  .linkbox{margin:18px 0 0; background:#fff; border-radius:18px; padding:14px 16px; max-width:640px}
+  .linkbox summary{cursor:pointer; font-weight:700; color:var(--t2)}
+  .linkbox .addlink{margin:12px 0 0}
+  .guide details{background:#f9fafb; border-radius:14px; padding:12px 14px; margin-bottom:8px}
+  .guide summary{font-weight:700; cursor:pointer}
+  .guide p{margin:10px 0 2px; font-size:14px; line-height:1.7; color:var(--t2)}
+  .cmlist{display:flex; flex-direction:column; gap:8px; margin-bottom:10px}
+  .cm{background:#f9fafb; border-radius:14px; padding:10px 12px}
+  .cm.rep{margin-left:22px; background:#f2f4f6}
+  .cmh{display:flex; justify-content:space-between; font-size:12px; color:var(--t3)}
+  .cmh b{color:var(--t1); font-size:13px}
+  .own{background:#e8f3ff; color:#1b64da; border-radius:6px; padding:1px 6px; font-size:11px; margin-left:4px}
+  .cmt{margin:4px 0; font-size:14px; line-height:1.6; white-space:pre-wrap; word-break:break-word}
+  .cma{display:flex; gap:10px}
+  .cma button{font-size:12px; color:var(--t3); font-weight:600}
+  .cmform{display:flex; gap:8px}
+  .cmreply{display:flex; justify-content:space-between; align-items:center; font-size:12px; color:#1b64da; margin-bottom:6px}
+  .cmreply[hidden]{display:none}
+  .cmreply button{color:var(--t3); font-size:12px}
+
   /* 시트 (데스크톱: 오른쪽 / 모바일: 아래) */
   #backdrop{position:fixed; inset:0; background:rgba(25,31,40,.45); opacity:0; pointer-events:none; transition:opacity .2s; z-index:30}
   #backdrop.show{opacity:1; pointer-events:auto}
@@ -221,6 +267,7 @@
     <button id="tabFriends">친구</button>
   </nav>
   <button class="btn pri" id="addNote">+ 새 목표</button>
+  <button class="btn gray" id="gearBtn" aria-label="설정">⚙️</button>
 </header>
 
 <main id="app"></main>
@@ -244,6 +291,7 @@
 <div id="stamp"></div>
 <div id="toast"></div>
 
+<script src="firebase-config.js"></script>
 <script>
 (() => {
   /* ===== 상수/유틸 ===== */
@@ -281,16 +329,18 @@
       q.onerror = () => res();
     });
   }
-  let st;
+  let st, afterSave = null;
   function save(){
     clearTimeout(st);
     st = setTimeout(async () => {
       const db = await dbp; if(!db) return;
       try{ db.transaction(STORE,'readwrite').objectStore(STORE).put(state, KEY); }catch(e){}
+      if(afterSave) afterSave();
     }, 250);
   }
   function normalize(){
     state.notes ||= []; state.friends ||= []; state.me ||= '';
+    state.cloudFriends ||= [];
     normalizePet();
     state.notes.forEach(n => {
       n.checks ||= {}; n.entries ||= {}; n.share ??= 0; n.start ||= null;
@@ -374,20 +424,39 @@
     if($('#goDone')) $('#goDone').onclick = () => go('done');
   }
   function renderFriends(){
-    const groups = {};
-    state.friends.forEach(f => (groups[f.by] ||= []).push(f));
-    app.innerHTML = `<section class="hero"><p class="eyebrow">친구</p><h2>친구들의 도전을 응원해요 🙌</h2></section>
-      <div class="addlink"><input class="in" id="lnk" placeholder="친구가 보낸 링크를 붙여넣으세요"><button class="btn pri" id="lnkBtn">추가</button></div>
-      <div class="addlink"><button class="btn" id="shareAll">🔗 내 전체 목표 링크 보내기</button></div>
-      <div id="fr"></div>`;
-    const box = $('#fr'), names = Object.keys(groups);
-    if(!names.length) box.innerHTML = '<div class="empty">아직 저장된 친구 목표가 없어요.<br>친구가 보낸 링크를 열거나 위에 붙여넣으면 여기에 모여요.</div>';
-    names.forEach(nm => {
-      const sec = document.createElement('section');
-      sec.innerHTML = `<h3 class="fh">${esc(nm)}님의 도전<small>${groups[nm].length}개</small></h3><div class="cards"></div>`;
-      groups[nm].forEach(f => $('.cards', sec).appendChild(cardEl(f, true)));
+    const groups = friendGroups();
+    const top = cloud.on
+      ? `<div class="mycode"><div><div class="sub">내 친구 코드</div><b>${esc(cloud.code)}</b></div><button class="btn" id="copyCode">복사</button></div>
+         <div class="addlink"><input class="in" id="fcode" maxlength="12" placeholder="친구 코드 6자리"><button class="btn pri" id="fcodeBtn">친구 추가</button></div>`
+      : '<div class="notice">⚡ 실시간 친구·댓글은 Firebase 설정을 마치면 켜져요. 설정 전에는 아래 링크 공유로 쓸 수 있어요.</div>';
+    app.innerHTML = `<section class="hero"><p class="eyebrow">친구</p><h2>친구들의 도전을 응원해요 🙌</h2></section>${top}
+      <div id="fr"></div>
+      <details class="linkbox"><summary>🔗 링크로 공유하기 (설정 없이 사용)</summary>
+        <div class="addlink"><input class="in" id="lnk" placeholder="친구가 보낸 링크를 붙여넣으세요"><button class="btn pri" id="lnkBtn">추가</button></div>
+        <div class="addlink"><button class="btn" id="shareAll">🔗 내 전체 목표 링크 보내기</button></div>
+      </details>`;
+    const box = $('#fr');
+    if(!groups.length) box.innerHTML = '<div class="empty">아직 친구가 없어요.<br>친구 코드를 입력하거나 친구가 보낸 링크를 추가해 보세요.</div>';
+    groups.forEach(g => {
+      const open = openFriends.has(g.key);
+      const avg = g.goals.length ? Math.round(g.goals.reduce((a,x) => a + count(x), 0) / g.goals.length) : 0;
+      const sec = document.createElement('section'); sec.className = 'fgroup';
+      sec.innerHTML = `<button class="fhead"><span class="av">${esc([...g.name][0] || '친')}</span><span class="fn">${esc(g.name)}<small>${g.loading ? '불러오는 중…' : `공유한 목표 ${g.goals.length}개 · 평균 ${avg}%`}</small></span><span class="chev">${open ? '▾' : '▸'}</span></button>${open ? '<div class="fbody"><div class="cards"></div><button class="btn gray fdel">친구 삭제</button></div>' : ''}`;
+      $('.fhead', sec).onclick = () => { open ? openFriends.delete(g.key) : openFriends.add(g.key); render(); };
+      if(open){
+        const cards = $('.cards', sec);
+        if(g.goals.length) g.goals.forEach(f => cards.appendChild(cardEl(f, true)));
+        else cards.innerHTML = '<div class="empty" style="padding:24px 0">공유한 목표가 아직 없어요.</div>';
+        $('.fdel', sec).onclick = () => {
+          if(!confirm(`${g.name}님을 친구 목록에서 삭제할까요?`)) return;
+          if(g.cloudFriend) removeCloudFriend(g.cloudFriend.uid); else state.friends = state.friends.filter(x => x.by !== g.name);
+          save(); render();
+        };
+      }
       box.appendChild(sec);
     });
+    if($('#copyCode')) $('#copyCode').onclick = async () => { try{ await navigator.clipboard.writeText(cloud.code); toast('친구 코드를 복사했어요'); }catch(e){ prompt('친구 코드', cloud.code); } };
+    if($('#fcodeBtn')) $('#fcodeBtn').onclick = () => addCloudFriend($('#fcode').value).catch(() => toast('친구 추가에 실패했어요'));
     $('#lnkBtn').onclick = async () => {
       const v = $('#lnk').value.trim(); const i = v.indexOf('#s=');
       if(i < 0) return toast('올바른 링크가 아니에요');
@@ -395,12 +464,14 @@
       catch(e){ toast('링크를 읽지 못했어요'); }
     };
     $('#shareAll').onclick = async () => { const url = await makeLinkAll(); if(url) sendLink(url, `${state.me}님의 도장콩 목표 전체`); };
+    if(cloud.on && !state.me && !askedName){ askedName = true; setTimeout(askName, 300); }
   }
 
   let suppressClick = false;
   function cardEl(note, ro, ed){
     const el = document.createElement('div');
     el.className = 'card'; el.dataset.id = note.id;
+    if(note._cloud) el.classList.add('cloud');
     el.style.setProperty('--acc', colorOf(note.color));
     const chip = ro ? `<span class="chip acc">${esc(note.by)}님의 목표</span>`
                     : `<span class="chip ${note.share ? 'acc' : ''}">${note.share ? '👥' : '🔒'} ${SHARE[note.share]}</span>`;
@@ -439,16 +510,12 @@
     if(!ro){
       let drag = null;
       const cellAt = (x, y) => { const t = document.elementFromPoint(x, y); const c = t && t.closest ? t.closest('.cell') : null; return (c && grid.contains(c)) ? c : null; };
-      const setC = (c, on) => {
-        const n = c.dataset.n;
-        if(on){ if(!note.checks[n]) note.checks[n] = Date.now(); } else delete note.checks[n];
-        c.classList.toggle('on', on);
-      };
+      const setC = (c, on) => { c.classList.toggle('on', on); drag.vis.add(+c.dataset.n); };
       grid.addEventListener('pointerdown', e => {
         if(e.pointerType === 'mouse' && e.button !== 0) return;
         const c = e.target.closest('.cell'); if(!c) return;
         suppressClick = false;
-        drag = { mode: !note.checks[c.dataset.n], start: c, x: e.clientX, y: e.clientY, moved: false };
+        drag = { mode: !note.checks[c.dataset.n], start: c, x: e.clientX, y: e.clientY, moved: false, vis: new Set() };
         if(e.pointerType === 'mouse'){ try{ grid.setPointerCapture(e.pointerId); }catch(_){} }
       });
       grid.addEventListener('pointermove', e => {
@@ -464,7 +531,7 @@
       });
       const end = e => {
         if(!drag) return; const d = drag; drag = null;
-        if(d.moved){ save(); refresh(note.id); return; }
+        if(d.moved){ const m = applyDrag(note, d.mode, d.vis); save(); refresh(note.id); if(m) toast(m); return; }
         if(e.type === 'pointercancel') return;
         if(suppressClick){ suppressClick = false; return; }
         toggle(note, +d.start.dataset.n);
@@ -547,7 +614,7 @@
     const b = $('#bd'); if(!b || !state.pet) return;
     b.textContent = (nextOpen() >= 0 && petAvail() > 0) ? String(petAvail()) : '';
   }
-  function hopEl(el){ if(!el) return; el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop'); }
+  function hopEl(el){ motion(el, 'hop'); }
   function renderPet(){
     const P = state.pet;
     if(P.cur == null || isLocked(P.cur)){ const f = nextOpen(); P.cur = f >= 0 ? f : 0; }
@@ -577,14 +644,16 @@
         <div class="meta"><span>${fed} / ${cost}</span><div class="bar"><i style="width:${fed/cost*100}%"></i></div><span>${nextT ? `다음 성장까지 ${nextT-fed}개` : '다 컸어요'}</span></div>
         <div class="stock">🍬 가진 간식 <b>${avail}개</b></div>
         <div class="petbtns">${btns}</div>
-        <p class="sub" style="margin-top:12px">${done && nx >= 0 ? `다음 친구는 간식 ${costOf(nx)}개가 필요해요.` : '내 목표 칸을 체크할 때마다 간식 1개를 받아요.'}</p>
+        <p class="sub" style="margin-top:12px">체크한 칸 ${totalChecks()}개 − 먹인 간식 ${petSpent()}개 = 남은 간식 ${avail}개</p>
+        <p class="sub" style="margin-top:4px">${done && nx >= 0 ? `다음 친구는 간식 ${costOf(nx)}개가 필요해요.` : '칸을 체크할 때마다 간식이 1개씩 생겨요.'}</p>
       </div>`;
-    const stage = $('#pStage'); stage.onclick = () => hopEl(stage);
+    const stage = $('#pStage'); stage.onclick = () => { motion(stage); burst(stage, ['💗','✨','⭐'][Math.floor(Math.random()*3)], 3); };
     const feed = n => {
       const k = Math.min(n, petAvail(), cost - fed); if(k <= 0) return;
       const before = petStage(cur, fed); P.prog[cur] = fed + k; save();
       const after = petStage(cur, fed + k);
-      renderPet(); updateBadge(); hopEl($('#pStage'));
+      renderPet(); updateBadge();
+      { const st = $('#pStage'), up = fed + k >= cost || after > before; motion(st, up ? 'spin' : 'squish'); burst(st, up ? '✨' : '🍬', up ? 5 : 3); }
       if(fed + k >= cost) toast(`🎉 ${c.name} 완성!${nextOpen() >= 0 ? ' 다음 친구가 열렸어요' : ''}`);
       else if(after > before) toast(`✨ ${c.name}, ${STAGE_NAMES[after]} 단계로 성장!`);
     };
@@ -593,6 +662,235 @@
     if($('#listPet')) $('#listPet').onclick = () => { petPick = true; renderPet(); };
     if($('#nextPet')) $('#nextPet').onclick = () => { P.cur = nextOpen(); save(); renderPet(); updateBadge(); toast('새 친구를 만났어요! 🥚'); };
   }
+  /* ===== 캐릭터 모션 ===== */
+  const MOTIONS = ['hop','wiggle','spin','squish'];
+  const mcls = m => m === 'hop' ? 'hop' : 'm-' + m;
+  function motion(el, kind){
+    if(!el) return;
+    MOTIONS.forEach(m => el.classList.remove(mcls(m)));
+    void el.offsetWidth;
+    el.classList.add(mcls(kind || MOTIONS[Math.floor(Math.random() * MOTIONS.length)]));
+  }
+  function burst(el, emoji, n){
+    if(!el) return;
+    for(let i = 0; i < (n || 3); i++){
+      const s = document.createElement('span'); s.className = 'floaty'; s.textContent = emoji;
+      s.style.setProperty('--dx', (Math.random() * 90 - 45) + 'px'); s.style.animationDelay = (i * 90) + 'ms';
+      el.appendChild(s); setTimeout(() => s.remove(), 1600);
+    }
+  }
+  setInterval(() => {
+    if(view === 'pet' && !petPick){ const st = $('#pStage'); if(st) motion(st, ['wiggle','hop','squish'][Math.floor(Math.random() * 3)]); }
+  }, 7000);
+
+  /* ===== 클라우드 (Firebase): 실시간 친구 · 댓글 ===== */
+  const FB_VER = '10.12.2';
+  const cloud = { on:false, uid:null, fs:null, db:null, code:'', friendsData:{}, unsubs:{}, cmUnsub:null };
+  const openFriends = new Set();
+  let askedName = false;
+  async function cloudInit(){
+    const cfg = window.DOJANG_FIREBASE;
+    if(!cfg || !cfg.apiKey) return;
+    try{
+      const base = `https://www.gstatic.com/firebasejs/${FB_VER}/`;
+      const [A, AU, FS] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]);
+      const app = A.initializeApp(cfg), auth = AU.getAuth(app);
+      await new Promise((res, rej) => {
+        let done = false;
+        AU.onAuthStateChanged(auth, u => { if(done) return; if(u){ done = true; res(u); } else AU.signInAnonymously(auth).catch(rej); });
+      });
+      cloud.uid = auth.currentUser.uid; cloud.fs = FS; cloud.db = FS.getFirestore(app);
+      await ensureProfile();
+      cloud.on = true;
+      afterSave = cloudSyncSoon;
+      state.cloudFriends.forEach(subscribeFriend);
+      cloudSyncSoon();
+      if(view === 'friends') render();
+    }catch(e){ console.warn('cloud off', e); cloud.on = false; }
+  }
+  async function ensureProfile(){
+    const { doc, getDoc, setDoc } = cloud.fs, db = cloud.db;
+    const ref = doc(db, 'users', cloud.uid), snap = await getDoc(ref);
+    if(snap.exists()){
+      cloud.code = snap.data().code;
+      if(state.me && snap.data().name !== state.me) await setDoc(ref, { name: state.me }, { merge: true });
+      return;
+    }
+    const alpha = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    for(let t = 0; t < 6; t++){
+      let code = ''; for(let i = 0; i < 6; i++) code += alpha[Math.floor(Math.random() * alpha.length)];
+      if((await getDoc(doc(db, 'codes', code))).exists()) continue;
+      await setDoc(doc(db, 'codes', code), { uid: cloud.uid });
+      await setDoc(ref, { name: state.me || '', code, createdAt: Date.now() });
+      cloud.code = code; return;
+    }
+    throw new Error('code');
+  }
+  function cloudName(){
+    if(!cloud.on) return;
+    cloud.fs.setDoc(cloud.fs.doc(cloud.db, 'users', cloud.uid), { name: state.me || '' }, { merge: true }).catch(() => {});
+    cloudSyncSoon();
+  }
+  function askName(){
+    const v = prompt('친구에게 보일 내 이름(닉네임)을 입력해 주세요');
+    if(v && v.trim()){ state.me = v.trim().slice(0,12); save(); cloudName(); if(view === 'friends') render(); }
+  }
+  let syncT, remoteIds = null;
+  const lastSynced = {};
+  function cloudSyncSoon(){ clearTimeout(syncT); syncT = setTimeout(cloudSync, 1200); }
+  async function cloudSync(){
+    if(!cloud.on) return;
+    const { doc, setDoc, deleteDoc, collection, getDocs } = cloud.fs, db = cloud.db;
+    try{
+      if(remoteIds === null){ const s = await getDocs(collection(db, 'shared', cloud.uid, 'goals')); remoteIds = new Set(s.docs.map(d => d.id)); }
+      const want = new Set();
+      for(const n of state.notes){
+        if(!n.share) continue;
+        want.add(n.id);
+        const data = { title: n.title || '', color: n.color || 0, start: n.start || null, checks: n.checks, lv: n.share, entries: {}, owner: state.me || '' };
+        if(n.share === 2) for(const [i, en] of Object.entries(n.entries)) if(en.pub){ const { photos, pub, ...rest } = en; data.entries[i] = rest; }
+        const clean = JSON.parse(JSON.stringify(data)), sig = JSON.stringify(clean);
+        if(lastSynced[n.id] === sig && remoteIds.has(n.id)) continue;
+        await setDoc(doc(db, 'shared', cloud.uid, 'goals', n.id), { ...clean, updatedAt: Date.now() });
+        lastSynced[n.id] = sig; remoteIds.add(n.id);
+      }
+      for(const id of [...remoteIds]) if(!want.has(id)){ await deleteDoc(doc(db, 'shared', cloud.uid, 'goals', id)); remoteIds.delete(id); delete lastSynced[id]; }
+    }catch(e){ console.warn('sync', e); }
+  }
+  let frT;
+  function scheduleFriendsRender(){
+    clearTimeout(frT);
+    frT = setTimeout(() => {
+      if(view !== 'friends') return;
+      const a = document.activeElement;
+      if(a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return scheduleFriendsRender();
+      if(sheetB.classList.contains('open')) return;
+      render();
+    }, 400);
+  }
+  function subscribeFriend(f){
+    if(!cloud.on || cloud.unsubs[f.uid]) return;
+    const { collection, doc, onSnapshot } = cloud.fs;
+    const u1 = onSnapshot(collection(cloud.db, 'shared', f.uid, 'goals'), snap => {
+      cloud.friendsData[f.uid] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      if(view === 'friends') scheduleFriendsRender();
+    }, err => console.warn('friend listen', err));
+    const u2 = onSnapshot(doc(cloud.db, 'users', f.uid), s => {
+      if(s.exists() && s.data().name && s.data().name !== f.name){ f.name = s.data().name; save(); if(view === 'friends') scheduleFriendsRender(); }
+    }, () => {});
+    cloud.unsubs[f.uid] = () => { u1(); u2(); };
+  }
+  function removeCloudFriend(uid){
+    if(cloud.unsubs[uid]){ cloud.unsubs[uid](); delete cloud.unsubs[uid]; }
+    delete cloud.friendsData[uid];
+    state.cloudFriends = state.cloudFriends.filter(f => f.uid !== uid);
+  }
+  async function addCloudFriend(raw){
+    if(!cloud.on) return toast('실시간 기능이 아직 켜지지 않았어요');
+    const code = String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if(code.length !== 6) return toast('친구 코드는 6자리예요');
+    const { doc, getDoc } = cloud.fs;
+    const c = await getDoc(doc(cloud.db, 'codes', code));
+    if(!c.exists()) return toast('이 코드를 가진 친구를 찾지 못했어요');
+    const uid = c.data().uid;
+    if(uid === cloud.uid) return toast('내 코드예요! 친구의 코드를 입력해 주세요');
+    if(state.cloudFriends.some(f => f.uid === uid)) return toast('이미 추가한 친구예요');
+    const u = await getDoc(doc(cloud.db, 'users', uid));
+    const f = { uid, code, name: (u.exists() && u.data().name) || '친구' };
+    state.cloudFriends.push(f); save(); subscribeFriend(f); toast(`${f.name}님을 추가했어요`); render();
+  }
+  function friendGroups(){
+    const groups = [];
+    state.cloudFriends.forEach(f => {
+      const goals = (cloud.friendsData[f.uid] || []).map(g => ({
+        id: `c:${f.uid}:${g.id}`, by: f.name, title: g.title || '', color: g.color || 0, start: g.start || null,
+        checks: g.checks || {}, entries: g.entries || {}, lv: g.lv || 1, _cloud: { uid: f.uid, gid: g.id }
+      }));
+      groups.push({ key: 'c:' + f.uid, name: f.name, goals, cloudFriend: f, loading: cloud.on && !(f.uid in cloud.friendsData) });
+    });
+    const byName = {};
+    state.friends.forEach(g => (byName[g.by] ||= []).push(g));
+    Object.entries(byName).forEach(([nm, goals]) => groups.push({ key: 'l:' + nm, name: nm, goals }));
+    return groups;
+  }
+
+  /* ===== 댓글 (친구는 보기·댓글·답글만 가능) ===== */
+  function unmountComments(){ if(cloud.cmUnsub){ cloud.cmUnsub(); cloud.cmUnsub = null; } }
+  const fmtT = ts => { const d = new Date(ts); return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  function mountComments(box, ownerUid, gid, cell){
+    unmountComments();
+    if(!box || !cloud.on) return;
+    box.innerHTML = `<label class="lb">💬 댓글</label><div class="cmlist" id="cmList"></div>
+      <div class="cmreply" id="cmReply" hidden><span></span><button id="cmCancel">취소</button></div>
+      <div class="cmform"><input class="in" id="cmIn" maxlength="300" placeholder="댓글을 남겨보세요"><button class="btn pri" id="cmSend">등록</button></div>`;
+    const { collection, query, where, onSnapshot, addDoc, deleteDoc, doc } = cloud.fs;
+    const col = collection(cloud.db, 'shared', ownerUid, 'goals', gid, 'comments');
+    const list = $('#cmList', box); let all = [], replyTo = null;
+    const draw = () => {
+      const tops = all.filter(c => !c.parentId), reps = {};
+      all.filter(c => c.parentId).forEach(c => (reps[c.parentId] ||= []).push(c));
+      const item = (c, isRep) => `<div class="cm ${isRep ? 'rep' : ''}"><div class="cmh"><b>${esc(c.authorName || '익명')}${c.authorUid === ownerUid ? ' <span class="own">주인</span>' : ''}</b><span>${fmtT(c.ts)}</span></div><div class="cmt">${esc(c.text)}</div><div class="cma">${isRep ? '' : `<button data-act="reply" data-id="${c.id}">답글</button>`}${(c.authorUid === cloud.uid || ownerUid === cloud.uid) ? `<button data-act="del" data-id="${c.id}">삭제</button>` : ''}</div></div>`;
+      list.innerHTML = tops.length ? tops.map(c => item(c, false) + (reps[c.id] || []).map(r => item(r, true)).join('')).join('') : '<div class="sub">아직 댓글이 없어요. 첫 댓글을 남겨보세요 💬</div>';
+    };
+    cloud.cmUnsub = onSnapshot(query(col, where('cell', '==', cell)), snap => {
+      all = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.ts - b.ts); draw();
+    }, err => console.warn('comments', err));
+    const setReply = id => {
+      replyTo = id; const bar = $('#cmReply', box);
+      bar.hidden = !id; if(id){ const c = all.find(x => x.id === id); $('span', bar).textContent = `${c ? c.authorName : ''}님에게 답글`; $('#cmIn', box).focus(); }
+    };
+    list.onclick = async e => {
+      const b = e.target.closest('button'); if(!b) return;
+      const id = b.dataset.id;
+      if(b.dataset.act === 'reply') return setReply(id);
+      if(b.dataset.act === 'del' && confirm('이 댓글을 삭제할까요?')){
+        const kids = all.filter(c => c.parentId === id);
+        for(const k of kids) await deleteDoc(doc(cloud.db, 'shared', ownerUid, 'goals', gid, 'comments', k.id));
+        await deleteDoc(doc(cloud.db, 'shared', ownerUid, 'goals', gid, 'comments', id));
+      }
+    };
+    $('#cmCancel', box).onclick = () => setReply(null);
+    const send = async () => {
+      const inp = $('#cmIn', box), text = inp.value.trim(); if(!text) return;
+      if(!state.me){ askName(); if(!state.me) return; }
+      inp.value = '';
+      const parent = replyTo; setReply(null);
+      try{ await addDoc(col, { cell, text, parentId: parent || null, authorUid: cloud.uid, authorName: state.me, ts: Date.now() }); }
+      catch(err){ toast('댓글을 등록하지 못했어요'); inp.value = text; }
+    };
+    $('#cmSend', box).onclick = send;
+    $('#cmIn', box).onkeydown = e => { if(e.key === 'Enter' && !e.isComposing){ e.preventDefault(); send(); } };
+  }
+
+  /* ===== 설정 · 이용 방법 ===== */
+  function openAppSettings(){
+    panel.classList.remove('open');
+    const prev = sel; sel = null; if(prev) refresh(prev.noteId);
+    const canInstall = !$('#installBtn').hidden;
+    sheetB.innerHTML = `
+      <div class="sh-head"><div><div class="sub">설정</div><h3>도장콩 설정</h3></div><button class="x" id="sClose">✕</button></div>
+      <label class="lb">이용 방법</label>
+      <div class="guide">
+        <details open><summary>✔ 칸 체크하기</summary><p>칸을 클릭(터치)하면 체크돼요. <b>1번부터 번호 순서대로만</b> 체크할 수 있고, 목표 하나당 <b>하루에 10칸까지</b> 가능해요. 컴퓨터는 마우스를 드래그, 폰은 가로로 쓸어서 여러 칸을 한 번에 체크·해제할 수 있어요. 해제는 가장 마지막에 체크한 칸부터 할 수 있어요.</p></details>
+        <details open><summary>✎ 기록 남기기</summary><p><b>컴퓨터는 칸을 우클릭, 폰은 칸을 꾹 눌러요.</b> 날짜·기분·만족도·걸린 시간·장소·메모·사진을 남길 수 있고, 기록이 있는 칸에는 점이 찍혀요. 실행한 날짜는 나중에 바꿀 수 있어요.</p></details>
+        <details><summary>🗂 목표 관리</summary><p>카드 오른쪽 위 ⋯ 에서 색, 시작일, 공유 범위, 초기화, 삭제를 할 수 있어요. 목록 위 <b>편집</b>을 누르면 순서를 바꾸거나 여러 개를 골라 한 번에 삭제해요. 100칸을 다 채우면 도장이 찍히고 <b>완료</b> 탭으로 옮겨져요.</p></details>
+        <details><summary>🍬 간식과 캐릭터</summary><p>체크한 칸 1개당 간식 1개가 생겨요.<br><b>남은 간식 = 전체 목표에서 체크한 칸 수 − 캐릭터에게 먹인 간식</b><br>체크를 해제하거나 목표를 삭제·초기화하면 간식이 줄어들 수 있어요. 한 캐릭터를 완성해야 다음 친구가 열리고, 뒤에 나오는 친구일수록 더 많은 간식이 필요해요.</p></details>
+        <details><summary>👥 친구와 댓글</summary><p>친구 탭에서 친구 코드를 입력하면 친구가 공유한 목표를 <b>실시간으로</b> 볼 수 있어요. 내 코드는 친구 탭 맨 위에 있어요. 공유 범위를 <b>기록도 공유</b>로 하면 친구가 칸마다 댓글·답글을 남길 수 있지만, 내 목표를 수정할 수는 없어요. (Firebase 설정이 필요해요)</p></details>
+        <details><summary>💾 백업</summary><p>기록은 이 기기에만 저장돼요. 기기를 바꾸거나 브라우저 데이터를 지우기 전에 꼭 백업해 주세요.</p></details>
+      </div>
+      <label class="lb">내 정보</label>
+      <div class="row-sw"><div><b>이름</b><div class="sub">${esc(state.me || '아직 정하지 않았어요')}</div></div><button class="btn" id="gName">${state.me ? '바꾸기' : '정하기'}</button></div>
+      <label class="lb">데이터</label>
+      <div class="row"><button class="btn" id="gExport">백업 저장</button><button class="btn" id="gImport">백업 불러오기</button>${canInstall ? '<button class="btn pri" id="gInstall">📲 앱으로 설치</button>' : ''}</div>`;
+    $('#sClose').onclick = closeAll;
+    $('#gName').onclick = () => { $('#meBtn').click(); };
+    $('#gExport').onclick = () => $('#exportBtn').click();
+    $('#gImport').onclick = () => $('#importBtn').click();
+    if($('#gInstall')) $('#gInstall').onclick = () => $('#installBtn').click();
+    sheetB.classList.add('open'); showBackdrop(true);
+  }
+  $('#gearBtn').onclick = openAppSettings;
+
   function paint(el, note){
     const total = count(note);
     el.style.setProperty('--acc', colorOf(note.color));
@@ -621,8 +919,32 @@
       chip.textContent = `${note.share ? '👥' : '🔒'} ${SHARE[note.share]}`;
     }
   }
+  const DAILY_MAX = 10;
+  const maxChecked = note => { const ks = Object.keys(note.checks).map(Number); return ks.length ? Math.max(...ks) : 0; };
+  const firstGap = note => { for(let i = 1; i <= 100; i++) if(!note.checks[i]) return i; return 101; };
+  const dayCount = (note, ts, skipN) => Object.entries(note.checks).filter(([k,t]) => +k !== skipN && dstr(t) === dstr(ts)).length;
+  function checkBlock(note, n, ts, skipN){
+    if(note.checks[n]) return '';
+    const g = firstGap(note);
+    if(n > g) return `${g}번부터 차례대로 체크해 주세요`;
+    if(dayCount(note, ts, skipN) >= DAILY_MAX) return `이 목표는 하루에 ${DAILY_MAX}칸까지만 체크할 수 있어요`;
+    return '';
+  }
+  function uncheckBlock(note, n){
+    if(!note.checks[n]) return '';
+    return n < maxChecked(note) ? `마지막으로 체크한 ${maxChecked(note)}번부터 해제할 수 있어요` : '';
+  }
+  function applyDrag(note, mode, nums){
+    let msg = '';
+    [...nums].sort((a,b) => mode ? a-b : b-a).forEach(n => {
+      if(mode){ if(note.checks[n]) return; const m = checkBlock(note, n, Date.now()); if(m){ msg = msg || m; return; } note.checks[n] = Date.now(); }
+      else { if(!note.checks[n]) return; const m = uncheckBlock(note, n); if(m){ msg = msg || m; return; } delete note.checks[n]; }
+    });
+    return msg;
+  }
   function toggle(note, n){
-    if(note.checks[n]) delete note.checks[n]; else note.checks[n] = Date.now();
+    if(note.checks[n]){ const m = uncheckBlock(note, n); if(m) return toast(m); delete note.checks[n]; }
+    else { const ts = Date.now(), m = checkBlock(note, n, ts); if(m) return toast(m); note.checks[n] = ts; }
     save(); refresh(note.id);
     if(sel && sel.noteId===note.id && sel.n===n) buildPanel();
   }
@@ -631,6 +953,7 @@
   const panel = $('#panel'), sheetB = $('#sheetB'), backdrop = $('#backdrop');
   function showBackdrop(on){ backdrop.classList.toggle('show', on); }
   function closeAll(){
+    unmountComments();
     const prev = sel; sel = null;
     panel.classList.remove('open'); sheetB.classList.remove('open'); showBackdrop(false);
     if(prev) refresh(prev.noteId);
@@ -673,6 +996,7 @@
       <div class="photos" id="pPhotos"></div>
       <button class="btn" id="pAddPhoto">📷 사진 추가</button><input type="file" id="pFile" accept="image/*" multiple hidden>
       <div class="row-sw" style="margin-top:18px"><div><b>친구에게 공개</b><div class="sub">${note.share===2 ? '이 목표는 기록 공유 중이에요 (사진은 공유되지 않아요)' : '목표 설정에서 "기록도 공유"로 바꿔야 적용돼요'}</div></div><input type="checkbox" class="sw" id="pPub" ${en.pub ? 'checked' : ''}></div>
+      <div id="cmBox"></div>
       <button class="btn danger full" id="pClear" style="margin-top:18px">이 기록 지우기</button>`;
 
     const ens = () => { const e = note.entries[n] ||= {}; e.photos ||= []; return e; };
@@ -683,9 +1007,22 @@
       $('#pCheck').previousElementSibling.querySelector('.sub').textContent = t ? `${fmtD(t)}에 실행` : '아직 하지 않았어요';
     };
     $('#pClose').onclick = closeAll;
-    $('#pCheck').onchange = e => { if(e.target.checked) note.checks[n] = Date.now(); else delete note.checks[n]; doneUI(); touch(); };
-    $('#pDate').onchange = e => { if(e.target.value) note.checks[n] = pd(e.target.value); else delete note.checks[n]; doneUI(); touch(); };
-    $('#pToday').onclick = () => { note.checks[n] = Date.now(); doneUI(); touch(); };
+    const setDate = ts => {
+      if(note.checks[n]){ if(dayCount(note, ts, n) >= DAILY_MAX){ toast(`이 목표는 하루에 ${DAILY_MAX}칸까지만 가능해요`); return false; } }
+      else { const m = checkBlock(note, n, ts); if(m){ toast(m); return false; } }
+      note.checks[n] = ts; return true;
+    };
+    $('#pCheck').onchange = e => {
+      if(e.target.checked){ if(!setDate(Date.now())){ doneUI(); return; } }
+      else { const m = uncheckBlock(note, n); if(m){ toast(m); doneUI(); return; } delete note.checks[n]; }
+      doneUI(); touch();
+    };
+    $('#pDate').onchange = e => {
+      if(e.target.value){ if(!setDate(pd(e.target.value))){ doneUI(); return; } }
+      else { const m = uncheckBlock(note, n); if(m){ toast(m); doneUI(); return; } delete note.checks[n]; }
+      doneUI(); touch();
+    };
+    $('#pToday').onclick = () => { if(setDate(Date.now())){ doneUI(); touch(); } else doneUI(); };
     $('#pTitle').oninput = e => { ens().title = e.target.value; touch(); };
     $('#pPlace').oninput = e => { ens().place = e.target.value; touch(); };
     $('#pText').oninput = e => { ens().text = e.target.value; touch(); };
@@ -719,6 +1056,7 @@
       });
     }
     drawPhotos();
+    if(cloud.on && note.share === 2) mountComments($('#cmBox'), cloud.uid, note.id, n);
   }
   function shrink(file, max=1000){
     return new Promise((res, rej) => {
@@ -751,7 +1089,9 @@
       <label class="opt ${note.share===2 ? 'on' : ''}"><input type="radio" name="sh" value="2" ${note.share===2 ? 'checked' : ''}><div><b>👥 기록도 공유</b><div class="sub">"친구에게 공개"를 켠 기록만 보여요 (사진 제외)</div></div></label>
       <button class="btn pri full" id="sLink" style="margin-top:8px" ${note.share ? '' : 'disabled'}>🔗 공유 링크 보내기</button>
       <div class="sub" style="margin-top:8px;line-height:1.6">친구는 보기만 할 수 있어요. 링크는 보낸 시점의 스냅샷이라, 새 기록을 보여주려면 링크를 다시 보내주세요.</div>
-      <button class="btn danger full" id="sDel" style="margin-top:28px">이 목표 삭제</button>`;
+      <button class="btn danger full" id="sReset" style="margin-top:28px">목표 초기화</button>
+      <div class="sub" style="margin-top:6px">체크와 기록(메모·사진)이 모두 지워져요. 세 번 확인한 뒤에만 초기화돼요.</div>
+      <button class="btn danger full" id="sDel" style="margin-top:14px">이 목표 삭제</button>`;
     $('#sClose').onclick = closeAll;
     $('#sColors').onclick = e => {
       const b = e.target.closest('button'); if(!b) return;
@@ -771,6 +1111,14 @@
       try{ await navigator.clipboard.writeText(url); toast('링크를 복사했어요'); }
       catch(e){ prompt('이 링크를 복사해서 친구에게 보내주세요', url); }
     };
+    $('#sReset').onclick = () => {
+      const name = note.title || '이 목표';
+      if(!confirm(`"${name}"의 체크와 기록이 모두 지워져요.\n초기화할까요?`)) return;
+      if(!confirm('정말로 초기화할까요?\n사진과 메모를 포함한 모든 기록이 사라지고 되돌릴 수 없어요.')) return;
+      const t = prompt('마지막 확인이에요. 계속하려면 아래에 "초기화"라고 입력해 주세요.');
+      if(t === null || t.trim() !== '초기화') return toast('초기화를 취소했어요');
+      note.checks = {}; note.entries = {}; stamped.delete(note.id); save(); closeAll(); render(); toast('초기화했어요');
+    };
     $('#sDel').onclick = () => {
       if(confirm('이 목표와 모든 기록을 삭제할까요? 되돌릴 수 없어요.')){ state.notes = state.notes.filter(x => x.id !== id); save(); closeAll(); render(); }
     };
@@ -789,8 +1137,10 @@
       ${en ? line('한 줄 제목', esc(en.title)) + line('기분', en.mood != null ? MOODS[en.mood] || '' : '') + line('만족도', en.rating ? '★'.repeat(en.rating) : '')
            + line('걸린 시간', en.minutes ? `${esc(en.minutes)}분` : '') + line('장소', esc(en.place))
            + line('메모', en.text ? `<div class="view-text">${esc(en.text)}</div>` : '') : ''}
-      ${!en ? '<div class="sub" style="margin-top:14px">공개된 기록이 없어요.</div>' : ''}`;
+      ${!en ? '<div class="sub" style="margin-top:14px">공개된 기록이 없어요.</div>' : ''}
+      <div id="cmBox"></div>`;
     $('#sClose').onclick = closeAll;
+    if(f._cloud && f.lv === 2) mountComments($('#cmBox'), f._cloud.uid, f._cloud.gid, n);
     sheetB.classList.add('open'); showBackdrop(true);
   }
 
@@ -887,7 +1237,7 @@
   };
   $('#meBtn').onclick = () => {
     const v = prompt('친구에게 보일 내 이름(닉네임)', state.me || '');
-    if(v !== null){ state.me = v.trim().slice(0,12); save(); toast('저장했어요'); }
+    if(v !== null){ state.me = v.trim().slice(0,12); save(); cloudName(); toast('저장했어요'); }
   };
   $('#exportBtn').onclick = () => {
     const a = document.createElement('a');
@@ -917,6 +1267,7 @@
     if(!state.notes.length) state.notes.push(newNote());
     render();
     handleHash();
+    cloudInit();
   });
 })();
 </script>

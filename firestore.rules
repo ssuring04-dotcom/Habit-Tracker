@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    // 내 프로필(이름, 친구 코드)
+    match /users/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid;
+      allow delete: if false;
+    }
+
+    // 친구 코드 → 사용자 찾기 (한 번 만들면 바꿀 수 없어요)
+    match /codes/{code} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+                    && request.resource.data.uid == request.auth.uid
+                    && !exists(/databases/$(db)/documents/codes/$(code));
+      allow update, delete: if false;
+    }
+
+    // 공유한 목표: 주인만 쓰기, 로그인한 사람은 읽기
+    match /shared/{uid}/goals/{gid} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == uid;
+
+      // 댓글/답글: 누구나 작성, 수정은 불가, 삭제는 작성자나 목표 주인만
+      match /comments/{cid} {
+        allow read: if request.auth != null;
+        allow create: if request.auth != null
+                      && request.resource.data.authorUid == request.auth.uid
+                      && request.resource.data.text is string
+                      && request.resource.data.text.size() > 0
+                      && request.resource.data.text.size() <= 300;
+        allow update: if false;
+        allow delete: if request.auth != null
+                      && (resource.data.authorUid == request.auth.uid || request.auth.uid == uid);
+      }
+    }
+  }
+}
