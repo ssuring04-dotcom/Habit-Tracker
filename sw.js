@@ -1,30 +1,12 @@
-// 오프라인에서도 열리도록 앱 파일을 캐시해 두는 서비스 워커
-const V = 'v5';
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
-
-self.addEventListener('install', e => {
-  e.waitUntil(caches.open(V).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
-});
-
-self.addEventListener('activate', e => {
-  e.waitUntil(
-    caches.keys()
-      .then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
-});
-
+const V = 'dojangkong-chiikawa-v6';
+const ASSETS = ["./","./index.html","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png","./chi_0.png","./chi_1.png","./chi_2.png","./chi_3.png","./chi_4.png","./chi_5.png","./hachi_0.png","./hachi_1.png","./hachi_2.png","./hachi_3.png","./hachi_4.png","./hachi_5.png","./usa_0.png","./usa_1.png","./usa_2.png","./usa_3.png","./usa_4.png","./usa_5.png"];
+self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && (k === 'v5' || k.startsWith('dojangkong-'))).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
-  const r = e.request;
-  if (r.method !== 'GET') return;
-  const same = new URL(r.url).origin === location.origin;
-  e.respondWith(
-    caches.open(V).then(async c => {
-      const hit = await c.match(r, same ? { ignoreSearch: true } : undefined);
-      const net = fetch(r)
-        .then(res => { if (res && (res.ok || res.type === 'opaque')) c.put(r, res.clone()); return res; })
-        .catch(() => hit || (same ? c.match('./index.html') : undefined));
-      return hit || net;
-    })
-  );
+ const r=e.request;
+ if(r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
+ e.respondWith(caches.open(V).then(async c => {
+  try { const res=await fetch(r); if(res.ok) { await c.put(r,res.clone()); return res; } return (await c.match(r)) || res; }
+  catch(err) { return (await c.match(r)) || (r.mode==='navigate' ? await c.match('./index.html') : Response.error()) || Response.error(); }
+ }));
 });

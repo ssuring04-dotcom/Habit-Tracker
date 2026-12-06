@@ -507,86 +507,14 @@
 
   /* ===== 캐릭터 키우기 ===== */
   const STEP_FRAC = [0, .05, .2, .42, .67, 1];
-  const COSTS = [60, 75, 90, 105, 120, 135, 150, 165]; // 뒤에 해금되는 친구일수록 간식이 더 필요해요
+  const COSTS = [60, 75, 90]; // 뒤에 해금되는 친구일수록 간식이 더 필요해요
   const costOf = i => COSTS[i] || 60;
   const stepsOf = i => STEP_FRAC.map(f => Math.round(f * costOf(i)));
   const STAGE_NAMES = ['알','아기','어린이','쑥쑥이','반짝이','완성!'];
-  const INK = 'stroke="#191f28" stroke-width="2.2" fill="none" stroke-linecap="round"';
-  const faceSVG = (fy, s, noMouth) => {
-    const eyes = s === 5
-      ? `<path d="M-14 ${fy+1} q4.5 -5 9 0 M5 ${fy+1} q4.5 -5 9 0" ${INK}/>`
-      : `<circle cx="-9" cy="${fy}" r="3.3" fill="#191f28"/><circle cx="9" cy="${fy}" r="3.3" fill="#191f28"/><circle cx="-8" cy="${fy-1.2}" r="1.1" fill="#fff"/><circle cx="10" cy="${fy-1.2}" r="1.1" fill="#fff"/>`;
-    const mouth = noMouth ? '' : (s === 5
-      ? `<path d="M-6 ${fy+6} q6 10 12 0 z" fill="#ff6b81" stroke="#191f28" stroke-width="1.6" stroke-linejoin="round"/>`
-      : `<path d="M-4 ${fy+7} q4 4 8 0" ${INK}/>`);
-    return eyes + mouth + `<circle cx="-18" cy="${fy+7}" r="4" fill="#ff9fb2" opacity=".55"/><circle cx="18" cy="${fy+7}" r="4" fill="#ff9fb2" opacity=".55"/>`;
-  };
-  const leafP = (x,y,r,w) => `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${w/2}" transform="rotate(${r} ${x} ${y})" fill="#8fdca0"/>`;
-  const CHARS = [
-    { name:'콩이', tint:'#fff3d6', line:'#e0b86a', fy:-1, sy:19,
-      body: s => {
-        const t = -30 - s*2;
-        let g = `<path d="M0 -22 L0 ${t}" stroke="#6cc58a" stroke-width="3.5" stroke-linecap="round"/>` + leafP(-8,t+3,25,8) + leafP(8,t+1,-25,8);
-        if(s === 4) g += `<ellipse cx="0" cy="${t-6}" rx="4.5" ry="6.5" fill="#ffb3c8"/>`;
-        if(s === 5){
-          for(let i=0;i<5;i++){ const a = i*72*Math.PI/180; g += `<circle cx="${(Math.sin(a)*7).toFixed(1)}" cy="${(t-5-Math.cos(a)*7).toFixed(1)}" r="5" fill="#ffb3c8"/>`; }
-          g += `<circle cx="0" cy="${t-5}" r="4" fill="#ffe08a"/>`;
-        }
-        return g + `<ellipse cx="0" cy="0" rx="28" ry="25" fill="#fff3d6" stroke="#e0b86a" stroke-width="2.5"/>`;
-      } },
-    { name:'삐약이', tint:'#fff6c9', line:'#f0c24a', fy:-5, sy:20, noMouth:true,
-      body: s => `<path d="M-4 -26 q-3 -9 -8 -8 M0 -26 l0 -11 M4 -26 q3 -9 8 -8" stroke="#f0c24a" stroke-width="3" fill="none" stroke-linecap="round"/>`
-        + `<ellipse cx="-28" cy="4" rx="7" ry="11" transform="rotate(20 -28 4)" fill="#ffeaa0" stroke="#f0c24a" stroke-width="2.5"/>`
-        + `<ellipse cx="28" cy="4" rx="7" ry="11" transform="rotate(-20 28 4)" fill="#ffeaa0" stroke="#f0c24a" stroke-width="2.5"/>`
-        + `<ellipse cx="0" cy="0" rx="29" ry="27" fill="#fff0a8" stroke="#f0c24a" stroke-width="2.5"/>`
-        + `<path d="M-5 2 L5 2 L0 9 z" fill="#ffb066" stroke="#ffb066" stroke-width="2" stroke-linejoin="round"/>` },
-    { name:'구름이', tint:'#eaf4ff', line:'#9cc8f7', fy:2, sy:24,
-      body: s => {
-        const cs = [[-17,6,14],[0,-4,19],[17,6,14],[0,10,17]];
-        return cs.map(([x,y,r]) => `<circle cx="${x}" cy="${y}" r="${r+2.5}" fill="#9cc8f7"/>`).join('')
-             + cs.map(([x,y,r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#f4f9ff"/>`).join('');
-      } },
-    { name:'별이', tint:'#fff3c2', line:'#f5c542', fy:5, sy:22,
-      body: s => {
-        const pts = [];
-        for(let i=0;i<10;i++){ const r = i%2 ? 17 : 33, a = (-90+i*36)*Math.PI/180; pts.push(`${(Math.cos(a)*r).toFixed(1)},${(Math.sin(a)*r+3).toFixed(1)}`); }
-        const P = pts.join(' ');
-        return `<polygon points="${P}" fill="#ffe58f" stroke="#f5c542" stroke-width="7" stroke-linejoin="round"/><polygon points="${P}" fill="#ffe58f" stroke="#ffe58f" stroke-width="3" stroke-linejoin="round"/>`;
-      } },
-    { name:'몽실곰', tint:'#f6e4cf', line:'#cfa57a', fy:-3, sy:21,
-      body: s => `<circle cx="-21" cy="-20" r="10" fill="#f3d9bd" stroke="#cfa57a" stroke-width="2.5"/><circle cx="21" cy="-20" r="10" fill="#f3d9bd" stroke="#cfa57a" stroke-width="2.5"/>`
-        + `<circle cx="-21" cy="-20" r="5" fill="#ffd9d0"/><circle cx="21" cy="-20" r="5" fill="#ffd9d0"/>`
-        + `<ellipse cx="0" cy="0" rx="29" ry="26" fill="#f6e4cf" stroke="#cfa57a" stroke-width="2.5"/>`
-        + `<ellipse cx="0" cy="7" rx="12" ry="8" fill="#fff8ee"/>` },
-    { name:'말랑토끼', tint:'#ffeef3', line:'#f3a9bf', fy:-1, sy:20,
-      body: s => `<ellipse cx="-12" cy="-38" rx="7" ry="17" fill="#fff0f4" stroke="#f3a9bf" stroke-width="2.5"/><ellipse cx="12" cy="-38" rx="7" ry="17" fill="#fff0f4" stroke="#f3a9bf" stroke-width="2.5"/>`
-        + `<ellipse cx="-12" cy="-37" rx="3" ry="11" fill="#ffc9d8"/><ellipse cx="12" cy="-37" rx="3" ry="11" fill="#ffc9d8"/>`
-        + `<ellipse cx="0" cy="0" rx="28" ry="25" fill="#fff0f4" stroke="#f3a9bf" stroke-width="2.5"/>` },
-    { name:'푸딩이', tint:'#ffeeb8', line:'#e8bd5a', fy:6, sy:23,
-      body: s => `<path d="M-27 4 q0 -33 27 -33 q27 0 27 33 q0 22 -27 22 q-27 0 -27 -22z" fill="#ffeeb8" stroke="#e8bd5a" stroke-width="2.5" stroke-linejoin="round"/>`
-        + `<path d="M-27 -2 q0 -27 27 -27 q27 0 27 27 q-9 6 -18 1 q-9 6 -18 0 q-9 5 -18 -1z" fill="#d9a066"/>`
-        + `<circle cx="0" cy="-32" r="4" fill="#ff9fb2"/>` },
-    { name:'냥이', tint:'#fff1e8', line:'#eab394', fy:0, sy:21,
-      body: s => `<path d="M-27 -12 L-23 -35 L-5 -24 z" fill="#ffe0cf" stroke="#eab394" stroke-width="2.5" stroke-linejoin="round"/><path d="M27 -12 L23 -35 L5 -24 z" fill="#ffe0cf" stroke="#eab394" stroke-width="2.5" stroke-linejoin="round"/>`
-        + `<ellipse cx="0" cy="0" rx="29" ry="25" fill="#fff1e8" stroke="#eab394" stroke-width="2.5"/>`
-        + `<path d="M-7 -23 v7 M0 -24 v8 M7 -23 v7" stroke="#eab394" stroke-width="2.5" stroke-linecap="round"/>` }
-  ];
+  const CHARS = [{name:'치이카와',prefix:'chi'},{name:'하치와레',prefix:'hachi'},{name:'우사기',prefix:'usa'}];
   function petSVG(ci, s){
-    const c = CHARS[ci], k = [1,.68,.78,.87,.94,1][s];
-    let g;
-    if(s === 0){
-      g = `<ellipse cx="0" cy="2" rx="22" ry="28" fill="${c.tint}" stroke="${c.line}" stroke-width="3"/>`
-        + `<circle cx="-8" cy="-12" r="3.5" fill="${c.line}" opacity=".35"/><circle cx="9" cy="-4" r="2.6" fill="${c.line}" opacity=".35"/><circle cx="-4" cy="14" r="3" fill="${c.line}" opacity=".35"/>`
-        + `<path d="M-21 6 l7 6 l6 -7 l7 7 l6 -6 l7 5 l8 -4" fill="none" stroke="${c.line}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
-    }else{
-      g = c.body(s) + faceSVG(c.fy, s, c.noMouth);
-      if(s >= 2) g += `<g transform="translate(21 -19)"><path d="M0 0 l-9 -6 v12 z M0 0 l9 -6 v12 z" fill="#ffb3c8"/><circle r="2.6" fill="#ff8fb1"/></g>`;
-      if(s >= 3) g += `<path d="M-19 ${c.sy} q19 9 38 0" stroke="#ffb3c8" stroke-width="6" fill="none" stroke-linecap="round"/>`;
-    }
-    let sp = '';
-    if(s >= 4) sp += `<text x="12" y="26" font-size="13" fill="#ffd966">✦</text><text x="80" y="34" font-size="10" fill="#ffd966">✦</text>`;
-    if(s === 5) sp += `<text x="82" y="62" font-size="12" fill="#ffa4bb">♥</text><text x="8" y="60" font-size="10" fill="#ffa4bb">♥</text><text x="72" y="14" font-size="9" fill="#ffd966">✦</text>`;
-    return `<svg viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(50 60) scale(${k})">${g}</g>${sp}</svg>`;
+    const c = CHARS[ci];
+    return `<svg viewBox="0 0 100 100" aria-hidden="true"><image href="${c.prefix}_${s}.png" x="4" y="4" width="92" height="92" preserveAspectRatio="xMidYMid meet"/></svg>`;
   }
   const petStage = (i, f) => { let s = 0; stepsOf(i).forEach((t,k) => { if(f >= t) s = k; }); return s; };
   const getFed = i => Math.min(costOf(i), Math.max(0, +(state.pet.prog[i]) || 0));
