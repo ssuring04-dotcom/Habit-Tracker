@@ -34,7 +34,7 @@
   }
   .brand{font-weight:800; font-size:18px; margin-right:auto}
   .tabs{display:flex; background:#e5e8eb; border-radius:12px; padding:3px}
-  .tabs button{padding:7px 16px; border-radius:9px; font-size:14px; font-weight:600; color:var(--t3)}
+  .tabs button{padding:7px 12px; border-radius:9px; font-size:14px; font-weight:600; color:var(--t3)}
   .tabs button.on{background:#fff; color:var(--t1); box-shadow:0 1px 3px rgba(0,0,0,.08)}
   .btn{
     display:inline-flex; align-items:center; justify-content:center; gap:6px;
@@ -128,6 +128,20 @@
   @keyframes slam{0%{transform:scale(3.4) rotate(-12deg); opacity:0}13%{transform:scale(1) rotate(-12deg); opacity:.95}19%{transform:scale(1.06) rotate(-12deg)}25%{transform:scale(1) rotate(-12deg)}80%{transform:scale(1) rotate(-12deg); opacity:.95}100%{transform:scale(1) rotate(-12deg); opacity:0}}
   @keyframes slamt{0%,12%{opacity:0}20%,80%{opacity:1}100%{opacity:0}}
 
+  .listbar{display:flex; gap:8px; flex-wrap:wrap; margin:0 0 14px}
+  .listbar:empty{display:none}
+  .listbar .btn{padding:9px 14px; font-size:13px}
+  .donelink{display:block; margin:22px auto 0; padding:12px 18px; border-radius:14px; background:#fff; color:var(--t2); font-weight:600; font-size:14px}
+  .edbar{display:flex; justify-content:space-between; align-items:center; margin:-6px 0 12px; padding-bottom:10px; border-bottom:1px solid var(--line); font-size:14px; font-weight:600; color:var(--t2)}
+  .edbar label{display:flex; align-items:center; gap:8px; cursor:pointer}
+  .edbar input{width:18px; height:18px; accent-color:var(--blue)}
+  .mv{width:36px; height:32px; border-radius:10px; background:#f2f4f6; font-size:12px; color:var(--t2)}
+  .mv[disabled]{opacity:.35; cursor:default}
+  .card.editing .more{display:none}
+  .card.editing .grid{pointer-events:none; opacity:.5}
+  .slot[disabled]{cursor:default}
+  .slot .sub{margin-top:2px}
+
   /* 시트 (데스크톱: 오른쪽 / 모바일: 아래) */
   #backdrop{position:fixed; inset:0; background:rgba(25,31,40,.45); opacity:0; pointer-events:none; transition:opacity .2s; z-index:30}
   #backdrop.show{opacity:1; pointer-events:auto}
@@ -202,6 +216,7 @@
   <div class="brand">💮 도장콩</div>
   <nav class="tabs">
     <button id="tabMine" class="on">내 목표</button>
+    <button id="tabDone">완료</button>
     <button id="tabPet">캐릭터<span class="bd" id="bd"></span></button>
     <button id="tabFriends">친구</button>
   </nav>
@@ -301,19 +316,62 @@
   const app = $('#app');
   function render(){
     $('#tabMine').classList.toggle('on', view==='mine');
+    $('#tabDone').classList.toggle('on', view==='done');
     $('#tabPet').classList.toggle('on', view==='pet');
     $('#tabFriends').classList.toggle('on', view==='friends');
     $('#addNote').style.display = view==='mine' ? '' : 'none';
     updateBadge();
-    view === 'mine' ? renderMine() : view === 'pet' ? renderPet() : renderFriends();
+    view === 'mine' ? renderMine() : view === 'done' ? renderDone() : view === 'pet' ? renderPet() : renderFriends();
   }
-  function renderMine(){
-    const today = dstr(Date.now());
-    const tc = state.notes.reduce((a,n) => a + Object.values(n.checks).filter(t => dstr(t)===today).length, 0);
-    app.innerHTML = `<section class="hero"><p class="eyebrow">내 목표</p><h2>${tc ? `오늘 ${tc}번 해냈어요 👏` : '오늘도 한 번 해볼까요?'}</h2></section><div class="cards" id="cards"></div>`;
+  let editMode = false;
+  const selected = new Set();
+  const isFull = n => count(n) === 100;
+  const listOf = kind => state.notes.filter(n => kind === 'done' ? isFull(n) : !isFull(n));
+  function updateSelUI(){ const b = $('#delSel'); if(b) b.textContent = selected.size ? `선택 삭제 (${selected.size})` : '선택 삭제'; }
+  function moveNote(id, list, dir){
+    const i = list.findIndex(n => n.id === id), j = i + dir;
+    if(j < 0 || j >= list.length) return;
+    const a = state.notes.indexOf(list[i]), b = state.notes.indexOf(list[j]);
+    [state.notes[a], state.notes[b]] = [state.notes[b], state.notes[a]];
+    save(); render();
+  }
+  function renderMine(){ renderGoals('mine'); }
+  function renderDone(){ renderGoals('done'); }
+  function renderGoals(kind){
+    const list = listOf(kind), doneN = kind === 'mine' ? listOf('done').length : 0;
+    let hero;
+    if(kind === 'mine'){
+      const today = dstr(Date.now());
+      const tc = state.notes.reduce((a,n) => a + Object.values(n.checks).filter(t => dstr(t)===today).length, 0);
+      hero = `<p class="eyebrow">내 목표</p><h2>${tc ? `오늘 ${tc}번 해냈어요 👏` : '오늘도 한 번 해볼까요?'}</h2>`;
+    }else hero = `<p class="eyebrow">완료</p><h2>${list.length ? `${list.length}개의 목표를 끝냈어요 🏅` : '아직 완료한 목표가 없어요'}</h2>`;
+    app.innerHTML = `<section class="hero">${hero}</section>
+      <div class="listbar">
+        ${list.length ? `<button class="btn gray" id="editBtn">${editMode ? '편집 끝내기' : '편집'}</button>` : ''}
+        ${editMode && list.length ? '<button class="btn gray" id="selAll">전체 선택</button><button class="btn danger" id="delSel">선택 삭제</button>' : ''}
+      </div>
+      <div class="cards" id="cards"></div>
+      ${kind === 'mine' && doneN ? `<button class="donelink" id="goDone">🏅 완료한 목표 ${doneN}개 보기 →</button>` : ''}`;
     const box = $('#cards');
-    if(!state.notes.length) box.innerHTML = '<div class="empty">아직 목표가 없어요.<br>오른쪽 위 <b>+ 새 목표</b>로 시작해 보세요.</div>';
-    state.notes.forEach(n => box.appendChild(cardEl(n, false)));
+    if(!list.length){
+      box.innerHTML = kind === 'done'
+        ? '<div class="empty">100칸을 다 채운 목표가 여기에 모여요.</div>'
+        : `<div class="empty">${doneN ? '진행 중인 목표가 없어요.' : '아직 목표가 없어요.'}<br>오른쪽 위 <b>+ 새 목표</b>로 시작해 보세요.</div>`;
+    }
+    list.forEach((n, i) => box.appendChild(cardEl(n, false, editMode ? { i, list } : null)));
+    if($('#editBtn')) $('#editBtn').onclick = () => { editMode = !editMode; selected.clear(); render(); };
+    if($('#selAll')) $('#selAll').onclick = () => { const all = list.every(n => selected.has(n.id)); list.forEach(n => all ? selected.delete(n.id) : selected.add(n.id)); render(); updateSelUI(); };
+    if($('#delSel')){
+      updateSelUI();
+      $('#delSel').onclick = () => {
+        const ids = list.filter(n => selected.has(n.id)).map(n => n.id);
+        if(!ids.length) return toast('삭제할 목표를 선택해 주세요');
+        if(confirm(`선택한 목표 ${ids.length}개를 삭제할까요? 기록도 함께 사라지고 되돌릴 수 없어요.`)){
+          state.notes = state.notes.filter(n => !ids.includes(n.id)); selected.clear(); save(); render();
+        }
+      };
+    }
+    if($('#goDone')) $('#goDone').onclick = () => go('done');
   }
   function renderFriends(){
     const groups = {};
@@ -340,7 +398,7 @@
   }
 
   let suppressClick = false;
-  function cardEl(note, ro){
+  function cardEl(note, ro, ed){
     const el = document.createElement('div');
     el.className = 'card'; el.dataset.id = note.id;
     el.style.setProperty('--acc', colorOf(note.color));
@@ -348,6 +406,7 @@
                     : `<span class="chip ${note.share ? 'acc' : ''}">${note.share ? '👥' : '🔒'} ${SHARE[note.share]}</span>`;
     el.innerHTML = `
       <button class="more" title="${ro ? '목록에서 삭제' : '설정'}">${ro ? '✕' : '⋯'}</button>
+      ${ed ? `<div class="edbar"><label><input type="checkbox" class="selchk"> 선택</label><span><button class="mv up" ${ed.i === 0 ? 'disabled' : ''} aria-label="위로">▲</button> <button class="mv dn" ${ed.i === ed.list.length - 1 ? 'disabled' : ''} aria-label="아래로">▼</button></span></div>` : ''}
       <div class="chips">${chip}</div>
       ${ro ? `<div class="goal">${esc(note.title || '제목 없는 목표')}</div>`
            : `<input class="goal" maxlength="60" placeholder="달성하고 싶은 목표를 적어보세요">`}
@@ -363,6 +422,13 @@
       if(ro){ if(confirm('이 친구 목표를 목록에서 삭제할까요?')){ state.friends = state.friends.filter(f => f !== note); save(); render(); } }
       else openSettings(note.id);
     };
+    if(ed){
+      el.classList.add('editing');
+      const chk = $('.selchk', el); chk.checked = selected.has(note.id);
+      chk.onchange = () => { chk.checked ? selected.add(note.id) : selected.delete(note.id); updateSelUI(); };
+      $('.mv.up', el).onclick = () => moveNote(note.id, ed.list, -1);
+      $('.mv.dn', el).onclick = () => moveNote(note.id, ed.list, 1);
+    }
     const grid = $('.grid', el);
     grid.addEventListener('click', e => {
       if(!ro) return;
@@ -436,12 +502,14 @@
           <text x="110" y="186" font-size="12">도장콩</text>
         </g></g></svg><div class="stt">${esc(note.title || '목표')} 100번 달성!</div>`;
     el.classList.add('show');
-    clearTimeout(showStamp.t); showStamp.t = setTimeout(() => el.classList.remove('show'), 2900);
+    clearTimeout(showStamp.t); showStamp.t = setTimeout(() => { el.classList.remove('show'); if(view === 'mine' && !editMode) render(); }, 2900);
   }
 
   /* ===== 캐릭터 키우기 ===== */
-  const FEED_STEPS = [0,3,12,25,40,60];
-  const FULL = 60;
+  const STEP_FRAC = [0, .05, .2, .42, .67, 1];
+  const COSTS = [60, 75, 90, 105, 120, 135, 150, 165]; // 뒤에 해금되는 친구일수록 간식이 더 필요해요
+  const costOf = i => COSTS[i] || 60;
+  const stepsOf = i => STEP_FRAC.map(f => Math.round(f * costOf(i)));
   const STAGE_NAMES = ['알','아기','어린이','쑥쑥이','반짝이','완성!'];
   const INK = 'stroke="#191f28" stroke-width="2.2" fill="none" stroke-linecap="round"';
   const faceSVG = (fy, s, noMouth) => {
@@ -520,8 +588,12 @@
     if(s === 5) sp += `<text x="82" y="62" font-size="12" fill="#ffa4bb">♥</text><text x="8" y="60" font-size="10" fill="#ffa4bb">♥</text><text x="72" y="14" font-size="9" fill="#ffd966">✦</text>`;
     return `<svg viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(50 60) scale(${k})">${g}</g>${sp}</svg>`;
   }
-  const petStage = f => { let s = 0; FEED_STEPS.forEach((t,i) => { if(f >= t) s = i; }); return s; };
-  const getFed = i => Math.min(FULL, Math.max(0, +(state.pet.prog[i]) || 0));
+  const petStage = (i, f) => { let s = 0; stepsOf(i).forEach((t,k) => { if(f >= t) s = k; }); return s; };
+  const getFed = i => Math.min(costOf(i), Math.max(0, +(state.pet.prog[i]) || 0));
+  const isDone = i => getFed(i) >= costOf(i);
+  const unlockedCount = () => { let n = 0; while(n < CHARS.length && isDone(n)) n++; return Math.min(n + 1, CHARS.length); };
+  const isLocked = i => i >= unlockedCount();
+  const nextOpen = () => CHARS.findIndex((_,i) => !isLocked(i) && !isDone(i));
   const totalChecks = () => state.notes.reduce((a,n) => a + count(n), 0);
   const petSpent = () => CHARS.reduce((a,_,i) => a + getFed(i), 0);
   const petAvail = () => Math.max(0, totalChecks() - petSpent());
@@ -531,65 +603,67 @@
     if(!P || typeof P !== 'object') P = state.pet = {};
     if(!P.prog || typeof P.prog !== 'object'){
       P.prog = {};
-      if(P.idx != null){ // 이전 버전(순서대로 키우기) 데이터 변환
+      if(P.idx != null){ // 이전 버전 데이터 변환
         const idx = Math.max(0, +P.idx || 0);
-        for(let i = 0; i < Math.min(idx, CHARS.length); i++) P.prog[i] = FULL;
-        if(idx < CHARS.length) P.prog[idx] = Math.min(FULL, Math.max(0, +P.fed || 0));
+        for(let i = 0; i < Math.min(idx, CHARS.length); i++) P.prog[i] = costOf(i);
+        if(idx < CHARS.length) P.prog[idx] = Math.max(0, +P.fed || 0);
         P.cur = idx < CHARS.length ? idx : null;
       }else P.cur = null;
       delete P.idx; delete P.fed;
     }
-    CHARS.forEach((_,i) => { if(P.prog[i] != null) P.prog[i] = Math.min(FULL, Math.max(0, +P.prog[i] || 0)); });
+    CHARS.forEach((_,i) => { if(P.prog[i] != null) P.prog[i] = Math.min(costOf(i), Math.max(0, +P.prog[i] || 0)); });
     P.cur = (P.cur != null && +P.cur >= 0 && +P.cur < CHARS.length) ? +P.cur : null;
+    if(P.cur != null && isLocked(P.cur)) P.cur = null;
   }
   function updateBadge(){
     const b = $('#bd'); if(!b || !state.pet) return;
-    const open = CHARS.some((_,i) => getFed(i) < FULL);
-    b.textContent = (open && petAvail() > 0) ? String(petAvail()) : '';
+    b.textContent = (nextOpen() >= 0 && petAvail() > 0) ? String(petAvail()) : '';
   }
   function hopEl(el){ if(!el) return; el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop'); }
   function renderPet(){
     const P = state.pet;
-    if(P.cur == null || petPick){
-      const allDone = CHARS.every((_,i) => getFed(i) >= FULL);
+    if(P.cur == null || isLocked(P.cur)){ const f = nextOpen(); P.cur = f >= 0 ? f : 0; }
+    if(petPick){
       const slots = CHARS.map((ch,i) => {
-        const f = getFed(i), d = f >= FULL;
-        return `<button class="slot ${P.cur === i ? 'cur' : ''}" data-i="${i}">${petSVG(i, petStage(f))}<div>${esc(ch.name)}</div><div class="sub">${d ? '완성 ✓' : f > 0 ? `${f} / ${FULL}` : '새 친구'}</div></button>`;
+        const lock = isLocked(i), f = getFed(i);
+        const sub = lock ? `🔒 ${esc(CHARS[i-1].name)} 완성 후 열려요` : isDone(i) ? '완성 ✓' : f > 0 ? `${f} / ${costOf(i)}` : `간식 ${costOf(i)}개 필요`;
+        return `<button class="slot ${P.cur === i ? 'cur' : ''} ${lock ? 'lock' : ''}" data-i="${i}" ${lock ? 'disabled' : ''}>${petSVG(i, lock ? 5 : petStage(i, f))}<div>${lock ? '???' : esc(ch.name)}</div><div class="sub">${sub}</div></button>`;
       }).join('');
-      app.innerHTML = `<section class="hero"><p class="eyebrow">내 캐릭터</p><h2>${allDone ? '모든 친구를 키웠어요 🎉' : '함께할 친구를 골라주세요'}</h2></section>
+      app.innerHTML = `<section class="hero"><p class="eyebrow">내 캐릭터</p><h2>친구 목록</h2></section>
         <div class="dex">${slots}</div>
-        ${P.cur != null ? '<div style="text-align:center;margin-top:14px"><button class="btn gray" id="backPet">돌아가기</button></div>' : ''}`;
-      app.querySelectorAll('.slot').forEach(b => b.onclick = () => { P.cur = +b.dataset.i; petPick = false; save(); renderPet(); updateBadge(); });
-      if($('#backPet')) $('#backPet').onclick = () => { petPick = false; renderPet(); };
+        <div style="text-align:center;margin-top:14px"><button class="btn gray" id="backPet">돌아가기</button></div>`;
+      app.querySelectorAll('.slot:not([disabled])').forEach(b => b.onclick = () => { P.cur = +b.dataset.i; petPick = false; save(); renderPet(); updateBadge(); });
+      $('#backPet').onclick = () => { petPick = false; renderPet(); };
       return;
     }
-    const cur = P.cur, c = CHARS[cur], fed = getFed(cur), s = petStage(fed), avail = petAvail();
-    const done = fed >= FULL, nextT = FEED_STEPS[s+1];
+    const cur = P.cur, c = CHARS[cur], cost = costOf(cur), fed = getFed(cur), s = petStage(cur, fed), avail = petAvail();
+    const done = fed >= cost, steps = stepsOf(cur), nextT = steps[s+1], nx = nextOpen();
     const btns = done
-      ? '<button class="btn pri" id="swapPet">다른 친구 키우러 가기 →</button>'
-      : `<button class="btn pri" id="feed1" ${avail ? '' : 'disabled'}>🍬 1개 주기</button><button class="btn" id="feedAll" ${avail ? '' : 'disabled'}>모두 주기</button><button class="btn gray" id="swapPet">친구 바꾸기</button>`;
+      ? (nx >= 0 ? '<button class="btn pri" id="nextPet">다음 친구 만나기 →</button>' : '<div class="sub">모든 친구를 다 키웠어요! 🎉</div>') + '<button class="btn gray" id="listPet">친구 목록</button>'
+      : `<button class="btn pri" id="feed1" ${avail ? '' : 'disabled'}>🍬 1개 주기</button><button class="btn" id="feedAll" ${avail ? '' : 'disabled'}>모두 주기</button><button class="btn gray" id="listPet">친구 목록</button>`;
     app.innerHTML = `
       <section class="hero"><p class="eyebrow">내 캐릭터</p><h2>${done ? '완성했어요! 🎉' : '습관을 지키면 간식이 생겨요 🍬'}</h2></section>
       <div class="petcard" style="--acc:#7fb5ff">
         <div class="petstage" id="pStage">${petSVG(cur, s)}</div>
         <h3>${esc(c.name)} · ${STAGE_NAMES[s]}</h3>
-        <div class="meta"><span>${fed} / ${FULL}</span><div class="bar"><i style="width:${fed/FULL*100}%"></i></div><span>${nextT ? `다음 성장까지 ${nextT-fed}개` : '다 컸어요'}</span></div>
+        <div class="meta"><span>${fed} / ${cost}</span><div class="bar"><i style="width:${fed/cost*100}%"></i></div><span>${nextT ? `다음 성장까지 ${nextT-fed}개` : '다 컸어요'}</span></div>
         <div class="stock">🍬 가진 간식 <b>${avail}개</b></div>
         <div class="petbtns">${btns}</div>
-        <p class="sub" style="margin-top:12px">내 목표 칸을 체크할 때마다 간식 1개를 받아요.</p>
+        <p class="sub" style="margin-top:12px">${done && nx >= 0 ? `다음 친구는 간식 ${costOf(nx)}개가 필요해요.` : '내 목표 칸을 체크할 때마다 간식 1개를 받아요.'}</p>
       </div>`;
     const stage = $('#pStage'); stage.onclick = () => hopEl(stage);
     const feed = n => {
-      const k = Math.min(n, petAvail(), FULL - fed); if(k <= 0) return;
-      const before = petStage(fed); P.prog[cur] = fed + k; save();
-      const after = petStage(fed + k);
+      const k = Math.min(n, petAvail(), cost - fed); if(k <= 0) return;
+      const before = petStage(cur, fed); P.prog[cur] = fed + k; save();
+      const after = petStage(cur, fed + k);
       renderPet(); updateBadge(); hopEl($('#pStage'));
-      if(fed + k >= FULL) toast(`🎉 ${c.name} 완성!`);
+      if(fed + k >= cost) toast(`🎉 ${c.name} 완성!${nextOpen() >= 0 ? ' 다음 친구가 열렸어요' : ''}`);
       else if(after > before) toast(`✨ ${c.name}, ${STAGE_NAMES[after]} 단계로 성장!`);
     };
     if($('#feed1')) $('#feed1').onclick = () => feed(1);
-    if($('#feedAll')) $('#feedAll').onclick = () => feed(FULL);
-    if($('#swapPet')) $('#swapPet').onclick = () => { petPick = true; renderPet(); };
+    if($('#feedAll')) $('#feedAll').onclick = () => feed(cost);
+    if($('#listPet')) $('#listPet').onclick = () => { petPick = true; renderPet(); };
+    if($('#nextPet')) $('#nextPet').onclick = () => { P.cur = nextOpen(); save(); renderPet(); updateBadge(); toast('새 친구를 만났어요! 🥚'); };
   }
   function paint(el, note){
     const total = count(note);
@@ -609,10 +683,11 @@
   function refresh(id){
     const note = getNote(id), el = document.querySelector(`.card[data-id="${id}"]`);
     updateBadge();
-    if(note && el && view==='mine'){
+    if(note && el && (view==='mine' || view==='done')){
       paint(el, note);
       const full = count(note) === 100;
       if(full && !stamped.has(id)){ stamped.add(id); showStamp(note); } else if(!full) stamped.delete(id);
+      if(view === 'done' && !full){ clearTimeout(refresh.t); refresh.t = setTimeout(() => { if(view === 'done') render(); }, 900); }
       const chip = $('.chip', el);
       chip.className = 'chip ' + (note.share ? 'acc' : '');
       chip.textContent = `${note.share ? '👥' : '🔒'} ${SHARE[note.share]}`;
@@ -873,9 +948,11 @@
   }
 
   /* ===== 상단/하단 버튼 ===== */
-  $('#tabMine').onclick = () => { view = 'mine'; closeAll(); render(); };
-  $('#tabPet').onclick = () => { view = 'pet'; closeAll(); render(); };
-  $('#tabFriends').onclick = () => { view = 'friends'; closeAll(); render(); };
+  const go = v => { view = v; editMode = false; selected.clear(); petPick = false; closeAll(); render(); };
+  $('#tabMine').onclick = () => go('mine');
+  $('#tabDone').onclick = () => go('done');
+  $('#tabPet').onclick = () => go('pet');
+  $('#tabFriends').onclick = () => go('friends');
   $('#addNote').onclick = () => {
     state.notes.push(newNote()); save(); render();
     const ins = document.querySelectorAll('.goal'); ins[ins.length-1].focus();

@@ -1,5 +1,5 @@
 // 오프라인에서도 열리도록 앱 파일을 캐시해 두는 서비스 워커
-const V = 'v4';
+const V = 'v5';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
