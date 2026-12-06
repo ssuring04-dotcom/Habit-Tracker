@@ -1,0 +1,919 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>도장콩</title>
+<meta name="theme-color" content="#f2f4f6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="도장콩">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  :root{
+    --blue:#3182f6; --bg:#f2f4f6; --card:#fff; --t1:#191f28; --t2:#4e5968; --t3:#8b95a1; --line:#e5e8eb;
+    --acc:#3182f6;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0}
+  body{
+    background:var(--bg); color:var(--t1); min-height:100vh;
+    font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased; letter-spacing:-.01em;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  button{font:inherit; cursor:pointer; border:none; background:none; color:inherit}
+  .top{
+    position:sticky; top:0; z-index:10; background:rgba(242,244,246,.88); backdrop-filter:blur(12px);
+    display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+    padding:calc(12px + env(safe-area-inset-top)) 20px 12px;
+  }
+  .brand{font-weight:800; font-size:18px; margin-right:auto}
+  .tabs{display:flex; background:#e5e8eb; border-radius:12px; padding:3px}
+  .tabs button{padding:7px 16px; border-radius:9px; font-size:14px; font-weight:600; color:var(--t3)}
+  .tabs button.on{background:#fff; color:var(--t1); box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    padding:11px 16px; border-radius:12px; background:#e8f3ff; color:#1b64da; font-weight:600; font-size:14px;
+    transition:filter .15s, transform .1s;
+  }
+  .btn:hover{filter:brightness(.97)} .btn:active{transform:scale(.97)}
+  .btn.pri{background:var(--blue); color:#fff}
+  .btn.gray{background:#f2f4f6; color:var(--t2)}
+  .btn.danger{background:#ffeeee; color:#f04452}
+  .btn.full{width:100%}
+  main{max-width:1160px; margin:0 auto; padding:8px 20px 40px}
+  .hero{padding:14px 2px 18px}
+  .eyebrow{margin:0 0 4px; font-size:14px; color:var(--t3); font-weight:600}
+  .hero h2{margin:0; font-size:26px; line-height:1.35; font-weight:800}
+  .cards{display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:16px; align-items:start}
+  .card{
+    background:var(--card); border-radius:24px; padding:22px 20px 18px; position:relative;
+    box-shadow:0 2px 12px rgba(0,0,0,.04);
+  }
+  .card .more{position:absolute; top:14px; right:12px; width:34px; height:34px; border-radius:50%; color:var(--t3); font-size:20px}
+  .card .more:hover{background:#f2f4f6}
+  .chips{display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap}
+  .chip{display:inline-flex; padding:4px 10px; border-radius:999px; background:#f2f4f6; font-size:12px; font-weight:600; color:var(--t2)}
+  .chip.acc{background:color-mix(in srgb,var(--acc) 22%,#fff); color:color-mix(in srgb,var(--acc) 45%,#191f28)}
+  .goal{
+    display:block; width:100%; border:none; background:transparent; outline:none; padding:0 30px 0 0;
+    font:inherit; font-size:20px; font-weight:700; color:var(--t1);
+  }
+  .goal::placeholder{color:#b0b8c1}
+  .meta{display:flex; align-items:center; gap:10px; margin:10px 0 14px; font-size:12px; color:var(--t3); font-weight:600}
+  .bar{flex:1; height:6px; border-radius:3px; background:#eef0f3; overflow:hidden}
+  .bar i{display:block; height:100%; width:0; background:var(--acc); border-radius:3px; transition:width .3s}
+  .grid{display:grid; grid-template-columns:repeat(10,1fr); gap:5px; touch-action:pan-y; user-select:none; -webkit-user-select:none}
+  .cell{
+    aspect-ratio:1; display:flex; align-items:center; justify-content:center; position:relative;
+    border-radius:8px; background:#f2f4f6; color:#a0a8b1; font-size:11px; font-weight:600;
+    cursor:pointer; user-select:none; -webkit-touch-callout:none; touch-action:manipulation;
+    transition:background .12s, transform .08s;
+  }
+  .cell:hover{transform:scale(1.15); z-index:1}
+  .cell.on{background:var(--acc); color:rgba(25,31,40,.72)}
+  .cell.has::after{content:""; position:absolute; top:3px; right:3px; width:5px; height:5px; border-radius:50%; background:var(--acc)}
+  .cell.on.has::after{background:#fff}
+  .cell.sel{outline:2px solid var(--t1); outline-offset:1px}
+  .stat{margin-top:12px; font-size:12px; color:var(--t3); font-weight:500; display:flex; justify-content:space-between; gap:8px}
+  .empty{grid-column:1/-1; text-align:center; color:var(--t3); padding:60px 0; line-height:1.8}
+  .addlink{display:flex; gap:8px; margin-bottom:16px; max-width:560px}
+  .foot{max-width:1160px; margin:0 auto; padding:0 20px 50px; display:flex; flex-wrap:wrap; gap:8px}
+  .foot .btn{background:#e5e8eb; color:var(--t2); font-size:13px; padding:9px 13px}
+  .help{max-width:1160px; margin:0 auto; padding:0 20px 40px; font-size:12px; color:var(--t3); line-height:1.7}
+
+  .pet{display:flex; align-items:center; gap:12px; margin:14px 0 4px; padding:10px 14px 10px 10px; background:#f9fafb; border-radius:18px; cursor:pointer; user-select:none}
+  .petimg{width:68px; height:68px; flex:none}
+  .petimg svg{width:100%; height:100%; display:block; animation:bob 3.2s ease-in-out infinite}
+  .petimg.hop{animation:hop .55s ease}
+  .pettxt b{display:block; font-size:15px; font-weight:700}
+  .pettxt span{display:block; margin-top:2px; font-size:12px; color:var(--t3); line-height:1.5}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+  @keyframes hop{0%,100%{transform:translateY(0) scale(1)}35%{transform:translateY(-12px) scale(1.08)}65%{transform:translateY(0) scale(.96)}}
+  @media (prefers-reduced-motion:reduce){.petimg svg,.petimg.hop{animation:none}}
+
+  .tabs .bd:empty{display:none}
+  .tabs .bd{display:inline-block; margin-left:5px; min-width:18px; padding:0 5px; border-radius:9px; background:#f04452; color:#fff; font-size:11px; line-height:18px; vertical-align:1px}
+  .btn[disabled]{opacity:.45; cursor:default}
+  .petcard{max-width:460px; margin:0 auto 18px; background:#fff; border-radius:28px; padding:22px 20px 20px; text-align:center; box-shadow:0 2px 12px rgba(0,0,0,.04)}
+  .petstage{width:230px; height:230px; margin:0 auto 6px; border-radius:50%; background:radial-gradient(circle at 50% 62%,#e8f3ff 0,#f6faff 62%,#fff 100%); cursor:pointer; user-select:none}
+  .petstage svg{width:100%; height:100%; display:block; animation:bob 3.2s ease-in-out infinite}
+  .petstage.hop{animation:hop .55s ease}
+  .petcard h3{margin:6px 0 4px; font-size:22px; font-weight:800}
+  .petcard .meta{margin:10px 0 12px}
+  .stock{font-size:15px; color:var(--t2); margin-bottom:12px}
+  .stock b{color:var(--t1)}
+  .petbtns{display:flex; gap:8px; justify-content:center; flex-wrap:wrap}
+  .dex{max-width:560px; margin:0 auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(112px,1fr)); gap:10px}
+  .slot{border:0; cursor:pointer; font-family:inherit; background:#fff; border-radius:18px; padding:8px 4px 10px; text-align:center; font-size:12px; font-weight:600; color:var(--t2)}
+  .slot svg{width:100%; aspect-ratio:1; display:block}
+  .slot.lock svg{filter:brightness(0); opacity:.12}
+  .slot.cur{box-shadow:0 0 0 2px var(--blue) inset}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+  @keyframes hop{0%,100%{transform:translateY(0) scale(1)}35%{transform:translateY(-12px) scale(1.08)}65%{transform:translateY(0) scale(.96)}}
+  @media (prefers-reduced-motion:reduce){.petstage svg,.petstage.hop{animation:none}}
+
+  .fh{margin:24px 2px 12px; font-size:18px; font-weight:800}
+  .fh small{color:var(--t3); font-weight:600; font-size:13px; margin-left:6px}
+  .card.full::after{content:"참 잘\A했어요"; white-space:pre; text-align:center; position:absolute; right:50px; top:8px; width:46px; height:46px; border-radius:50%; border:2.5px double #e5484d; color:#e5484d; font-size:9.5px; font-weight:800; line-height:1.3; display:flex; align-items:center; justify-content:center; transform:rotate(-14deg); opacity:.85; pointer-events:none}
+  #stamp{position:fixed; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; gap:6px; z-index:80; pointer-events:none}
+  #stamp.show{display:flex}
+  #stamp svg{width:min(260px,70vw); height:auto; animation:slam 2.8s ease forwards}
+  #stamp .stt{color:#e5484d; font-weight:800; font-size:17px; text-shadow:0 1px 8px rgba(255,255,255,.9); animation:slamt 2.8s ease forwards}
+  @keyframes slam{0%{transform:scale(3.4) rotate(-12deg); opacity:0}13%{transform:scale(1) rotate(-12deg); opacity:.95}19%{transform:scale(1.06) rotate(-12deg)}25%{transform:scale(1) rotate(-12deg)}80%{transform:scale(1) rotate(-12deg); opacity:.95}100%{transform:scale(1) rotate(-12deg); opacity:0}}
+  @keyframes slamt{0%,12%{opacity:0}20%,80%{opacity:1}100%{opacity:0}}
+
+  /* 시트 (데스크톱: 오른쪽 / 모바일: 아래) */
+  #backdrop{position:fixed; inset:0; background:rgba(25,31,40,.45); opacity:0; pointer-events:none; transition:opacity .2s; z-index:30}
+  #backdrop.show{opacity:1; pointer-events:auto}
+  .sheet{
+    position:fixed; top:0; right:0; bottom:0; width:min(420px,100%); background:#fff; z-index:40;
+    border-radius:24px 0 0 24px; box-shadow:-8px 0 32px rgba(0,0,0,.14);
+    transform:translateX(105%); transition:transform .28s cubic-bezier(.2,.8,.2,1);
+    padding:22px 20px calc(28px + env(safe-area-inset-bottom)); overflow-y:auto; overscroll-behavior:contain;
+  }
+  .sheet.open{transform:none}
+  .sh-head{display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:14px}
+  .sh-head h3{margin:2px 0 0; font-size:22px; font-weight:800}
+  .x{width:34px; height:34px; border-radius:50%; background:#f2f4f6; color:var(--t2)}
+  .lb{display:block; margin:18px 0 8px; font-size:13px; font-weight:600; color:var(--t3)}
+  .in{
+    width:100%; border:none; background:#f2f4f6; border-radius:12px; padding:13px 14px;
+    font:inherit; font-size:15px; color:var(--t1); outline:none; resize:vertical;
+  }
+  .in:focus{box-shadow:0 0 0 2px var(--blue) inset}
+  .row{display:flex; gap:8px; align-items:center}
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .row-sw{display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 0; border-bottom:1px solid var(--line)}
+  .row-sw b{font-size:15px}
+  .sub{font-size:12px; color:var(--t3); margin-top:2px}
+  .sw{
+    appearance:none; -webkit-appearance:none; width:50px; height:30px; border-radius:15px; background:#d1d6db;
+    position:relative; cursor:pointer; flex:none; transition:background .2s; margin:0;
+  }
+  .sw::after{content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff; transition:transform .2s; box-shadow:0 1px 3px rgba(0,0,0,.2)}
+  .sw:checked{background:var(--blue)} .sw:checked::after{transform:translateX(20px)}
+  .moods,.stars{display:flex; gap:6px}
+  .moods button{flex:1; padding:9px 0; font-size:22px; border-radius:12px; background:#f2f4f6; filter:grayscale(1); opacity:.6}
+  .moods button.on{background:#e8f3ff; filter:none; opacity:1; box-shadow:0 0 0 2px var(--blue) inset}
+  .stars button{font-size:28px; color:#d1d6db; padding:0 2px}
+  .stars button.on{color:#ffb800}
+  .photos{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:8px}
+  .photos:empty{display:none}
+  .ph{position:relative; aspect-ratio:1; border-radius:12px; overflow:hidden; background:#eee}
+  .ph img{width:100%; height:100%; object-fit:cover; display:block; cursor:zoom-in}
+  .ph button{position:absolute; top:4px; right:4px; width:22px; height:22px; border-radius:50%; background:rgba(0,0,0,.55); color:#fff; font-size:11px}
+  .colors{display:flex; gap:10px}
+  .colors button{width:32px; height:32px; border-radius:50%; border:3px solid #fff; box-shadow:0 0 0 1px var(--line)}
+  .colors button.on{box-shadow:0 0 0 2px var(--t1)}
+  .opt{display:flex; gap:12px; align-items:flex-start; padding:12px 14px; border-radius:14px; background:#f9fafb; margin-bottom:8px; cursor:pointer}
+  .opt input{margin-top:3px; accent-color:var(--blue)}
+  .opt b{font-size:15px}
+  .opt.on{background:#e8f3ff}
+  .view-line{padding:12px 0; border-bottom:1px solid var(--line); font-size:15px}
+  .view-line small{display:block; color:var(--t3); font-size:12px; margin-bottom:2px; font-weight:600}
+  .view-text{white-space:pre-wrap; line-height:1.7}
+  #lightbox{position:fixed; inset:0; background:rgba(0,0,0,.88); display:none; align-items:center; justify-content:center; z-index:60; cursor:zoom-out}
+  #lightbox img{max-width:94%; max-height:94%; border-radius:8px}
+  #toast{
+    position:fixed; left:50%; bottom:calc(28px + env(safe-area-inset-bottom)); transform:translate(-50%,20px);
+    background:rgba(25,31,40,.92); color:#fff; padding:12px 18px; border-radius:14px; font-size:14px; font-weight:500;
+    opacity:0; pointer-events:none; transition:all .25s; z-index:70; max-width:90%; text-align:center;
+  }
+  #toast.show{opacity:1; transform:translate(-50%,0)}
+  @media (max-width:700px){
+    .sheet{
+      top:auto; left:0; right:0; width:100%; max-height:90vh; border-radius:24px 24px 0 0;
+      box-shadow:0 -8px 32px rgba(0,0,0,.18); transform:translateY(105%);
+    }
+    .sheet.open{transform:none}
+    .cards{grid-template-columns:1fr}
+    .hero h2{font-size:23px}
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">💮 도장콩</div>
+  <nav class="tabs">
+    <button id="tabMine" class="on">내 목표</button>
+    <button id="tabPet">캐릭터<span class="bd" id="bd"></span></button>
+    <button id="tabFriends">친구</button>
+  </nav>
+  <button class="btn pri" id="addNote">+ 새 목표</button>
+</header>
+
+<main id="app"></main>
+
+<div class="foot">
+  <button class="btn" id="installBtn" hidden>📲 앱으로 설치</button>
+  <button class="btn" id="meBtn">내 이름 설정</button>
+  <button class="btn" id="exportBtn">백업 저장</button>
+  <button class="btn" id="importBtn">백업 불러오기</button>
+  <input type="file" id="importFile" accept="application/json" hidden>
+</div>
+<div class="help">
+  📲 <b>폰에 설치하기</b> · 아이폰: Safari 공유 버튼 → "홈 화면에 추가" / 안드로이드: Chrome 메뉴 → "앱 설치" 또는 "홈 화면에 추가"<br>
+  기록은 이 기기 안에만 저장돼요. 기기를 바꾸거나 브라우저 데이터를 지우기 전에는 꼭 백업해 주세요.
+</div>
+
+<div id="backdrop"></div>
+<aside class="sheet" id="panel"></aside>
+<aside class="sheet" id="sheetB"></aside>
+<div id="lightbox"><img alt=""></div>
+<div id="stamp"></div>
+<div id="toast"></div>
+
+<script>
+(() => {
+  /* ===== 상수/유틸 ===== */
+  const COLORS = ['#7fb5ff','#7fd8bf','#ffd37a','#ff9fb2','#c3a6ff','#ffb98a'];
+  const MOODS = ['😆','🙂','😐','😣','😭'];
+  const SHARE = ['나만 보기','진도만 공유','기록도 공유'];
+  const $ = (s, r=document) => r.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const pad = n => String(n).padStart(2,'0');
+  const dstr = ts => { const d = new Date(ts); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+  const pd = s => new Date(s + 'T12:00:00').getTime();
+  const fmtD = ts => { const d = new Date(ts); return `${d.getMonth()+1}월 ${d.getDate()}일`; };
+  const uid = () => Math.random().toString(36).slice(2,10);
+  const colorOf = i => COLORS[(Number(i)||0) % COLORS.length];
+  function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 2200); }
+
+  /* ===== 저장소 (IndexedDB) ===== */
+  let state = { notes: [], friends: [], me: '', pet: null };
+  let view = 'mine';
+  let sel = null;
+  const DB='100-challenge', STORE='kv', KEY='state';
+  const dbp = new Promise(res => {
+    try{
+      const r = indexedDB.open(DB, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => res(null);
+    }catch(e){ res(null); }
+  });
+  async function load(){
+    const db = await dbp; if(!db) return;
+    await new Promise(res => {
+      const q = db.transaction(STORE).objectStore(STORE).get(KEY);
+      q.onsuccess = () => { if(q.result) state = q.result; res(); };
+      q.onerror = () => res();
+    });
+  }
+  let st;
+  function save(){
+    clearTimeout(st);
+    st = setTimeout(async () => {
+      const db = await dbp; if(!db) return;
+      try{ db.transaction(STORE,'readwrite').objectStore(STORE).put(state, KEY); }catch(e){}
+    }, 250);
+  }
+  function normalize(){
+    state.notes ||= []; state.friends ||= []; state.me ||= '';
+    normalizePet();
+    state.notes.forEach(n => {
+      n.checks ||= {}; n.entries ||= {}; n.share ??= 0; n.start ||= null;
+      n.color = typeof n.color === 'number' ? n.color : 0;
+    });
+  }
+  const getNote = id => state.notes.find(n => n.id === id);
+  const newNote = () => ({ id: uid(), title:'', color: state.notes.length % COLORS.length, start: dstr(Date.now()), share:0, checks:{}, entries:{} });
+  const count = n => Object.keys(n.checks).length;
+  const hasEntry = en => !!en && !!(en.text || en.title || en.mood != null || en.rating || en.minutes || en.place || (en.photos && en.photos.length));
+
+  function stats(note){
+    const ts = Object.values(note.checks);
+    if(!ts.length) return '아직 시작 전이에요';
+    const days = new Set(ts.map(dstr));
+    let streak = 0; const d = new Date(); d.setHours(12,0,0,0);
+    if(!days.has(dstr(d))) d.setDate(d.getDate()-1);
+    while(days.has(dstr(d))){ streak++; d.setDate(d.getDate()-1); }
+    return `최근 ${fmtD(Math.max(...ts))}` + (streak > 1 ? ` · 🔥 ${streak}일 연속` : '');
+  }
+
+  /* ===== 렌더: 메인 ===== */
+  const app = $('#app');
+  function render(){
+    $('#tabMine').classList.toggle('on', view==='mine');
+    $('#tabPet').classList.toggle('on', view==='pet');
+    $('#tabFriends').classList.toggle('on', view==='friends');
+    $('#addNote').style.display = view==='mine' ? '' : 'none';
+    updateBadge();
+    view === 'mine' ? renderMine() : view === 'pet' ? renderPet() : renderFriends();
+  }
+  function renderMine(){
+    const today = dstr(Date.now());
+    const tc = state.notes.reduce((a,n) => a + Object.values(n.checks).filter(t => dstr(t)===today).length, 0);
+    app.innerHTML = `<section class="hero"><p class="eyebrow">내 목표</p><h2>${tc ? `오늘 ${tc}번 해냈어요 👏` : '오늘도 한 번 해볼까요?'}</h2></section><div class="cards" id="cards"></div>`;
+    const box = $('#cards');
+    if(!state.notes.length) box.innerHTML = '<div class="empty">아직 목표가 없어요.<br>오른쪽 위 <b>+ 새 목표</b>로 시작해 보세요.</div>';
+    state.notes.forEach(n => box.appendChild(cardEl(n, false)));
+  }
+  function renderFriends(){
+    const groups = {};
+    state.friends.forEach(f => (groups[f.by] ||= []).push(f));
+    app.innerHTML = `<section class="hero"><p class="eyebrow">친구</p><h2>친구들의 도전을 응원해요 🙌</h2></section>
+      <div class="addlink"><input class="in" id="lnk" placeholder="친구가 보낸 링크를 붙여넣으세요"><button class="btn pri" id="lnkBtn">추가</button></div>
+      <div class="addlink"><button class="btn" id="shareAll">🔗 내 전체 목표 링크 보내기</button></div>
+      <div id="fr"></div>`;
+    const box = $('#fr'), names = Object.keys(groups);
+    if(!names.length) box.innerHTML = '<div class="empty">아직 저장된 친구 목표가 없어요.<br>친구가 보낸 링크를 열거나 위에 붙여넣으면 여기에 모여요.</div>';
+    names.forEach(nm => {
+      const sec = document.createElement('section');
+      sec.innerHTML = `<h3 class="fh">${esc(nm)}님의 도전<small>${groups[nm].length}개</small></h3><div class="cards"></div>`;
+      groups[nm].forEach(f => $('.cards', sec).appendChild(cardEl(f, true)));
+      box.appendChild(sec);
+    });
+    $('#lnkBtn').onclick = async () => {
+      const v = $('#lnk').value.trim(); const i = v.indexOf('#s=');
+      if(i < 0) return toast('올바른 링크가 아니에요');
+      try{ const r = await importCode(v.slice(i+3)); save(); render(); toast(r==='u' ? '친구 목표를 업데이트했어요' : '친구 목표를 추가했어요'); }
+      catch(e){ toast('링크를 읽지 못했어요'); }
+    };
+    $('#shareAll').onclick = async () => { const url = await makeLinkAll(); if(url) sendLink(url, `${state.me}님의 도장콩 목표 전체`); };
+  }
+
+  let suppressClick = false;
+  function cardEl(note, ro){
+    const el = document.createElement('div');
+    el.className = 'card'; el.dataset.id = note.id;
+    el.style.setProperty('--acc', colorOf(note.color));
+    const chip = ro ? `<span class="chip acc">${esc(note.by)}님의 목표</span>`
+                    : `<span class="chip ${note.share ? 'acc' : ''}">${note.share ? '👥' : '🔒'} ${SHARE[note.share]}</span>`;
+    el.innerHTML = `
+      <button class="more" title="${ro ? '목록에서 삭제' : '설정'}">${ro ? '✕' : '⋯'}</button>
+      <div class="chips">${chip}</div>
+      ${ro ? `<div class="goal">${esc(note.title || '제목 없는 목표')}</div>`
+           : `<input class="goal" maxlength="60" placeholder="달성하고 싶은 목표를 적어보세요">`}
+      <div class="meta"><span class="cnt"></span><div class="bar"><i></i></div><span class="pct"></span></div>
+      <div class="grid">${Array.from({length:100}, (_,i) => `<div class="cell" data-n="${i+1}">${i+1}</div>`).join('')}</div>
+      <div class="stat"><span class="st"></span><span>${ro ? '' : '클릭 ✔ · 우클릭/길게 누르기 ✎'}</span></div>`;
+    const goal = $('.goal', el);
+    if(!ro){
+      goal.value = note.title;
+      goal.addEventListener('input', () => { note.title = goal.value; save(); if(sel && sel.noteId===note.id){ const s = $('#panel .sh-head .sub'); if(s) s.textContent = note.title || '제목 없는 목표'; } });
+    }
+    $('.more', el).onclick = () => {
+      if(ro){ if(confirm('이 친구 목표를 목록에서 삭제할까요?')){ state.friends = state.friends.filter(f => f !== note); save(); render(); } }
+      else openSettings(note.id);
+    };
+    const grid = $('.grid', el);
+    grid.addEventListener('click', e => {
+      if(!ro) return;
+      const c = e.target.closest('.cell'); if(!c) return;
+      if(suppressClick){ suppressClick = false; return; }
+      viewEntry(note, +c.dataset.n);
+    });
+    if(!ro){
+      let drag = null;
+      const cellAt = (x, y) => { const t = document.elementFromPoint(x, y); const c = t && t.closest ? t.closest('.cell') : null; return (c && grid.contains(c)) ? c : null; };
+      const setC = (c, on) => {
+        const n = c.dataset.n;
+        if(on){ if(!note.checks[n]) note.checks[n] = Date.now(); } else delete note.checks[n];
+        c.classList.toggle('on', on);
+      };
+      grid.addEventListener('pointerdown', e => {
+        if(e.pointerType === 'mouse' && e.button !== 0) return;
+        const c = e.target.closest('.cell'); if(!c) return;
+        suppressClick = false;
+        drag = { mode: !note.checks[c.dataset.n], start: c, x: e.clientX, y: e.clientY, moved: false };
+        if(e.pointerType === 'mouse'){ try{ grid.setPointerCapture(e.pointerId); }catch(_){} }
+      });
+      grid.addEventListener('pointermove', e => {
+        if(!drag) return;
+        const steps = Math.max(1, Math.ceil(Math.hypot(e.clientX - drag.x, e.clientY - drag.y) / 6));
+        for(let i = 1; i <= steps; i++){
+          const c = cellAt(drag.x + (e.clientX - drag.x) * i / steps, drag.y + (e.clientY - drag.y) * i / steps);
+          if(!c) continue;
+          if(!drag.moved){ if(c === drag.start) continue; drag.moved = true; setC(drag.start, drag.mode); }
+          setC(c, drag.mode);
+        }
+        drag.x = e.clientX; drag.y = e.clientY;
+      });
+      const end = e => {
+        if(!drag) return; const d = drag; drag = null;
+        if(d.moved){ save(); refresh(note.id); return; }
+        if(e.type === 'pointercancel') return;
+        if(suppressClick){ suppressClick = false; return; }
+        toggle(note, +d.start.dataset.n);
+      };
+      grid.addEventListener('pointerup', end);
+      grid.addEventListener('pointercancel', end);
+    }
+    grid.addEventListener('contextmenu', e => {
+      const c = e.target.closest('.cell'); if(!c) return;
+      e.preventDefault(); const n = +c.dataset.n;
+      ro ? viewEntry(note, n) : openPanel(note.id, n);
+    });
+    let lp, xy;
+    grid.addEventListener('touchstart', e => {
+      const c = e.target.closest('.cell'); if(!c) return;
+      const t = e.touches[0]; xy = [t.clientX, t.clientY];
+      lp = setTimeout(() => { suppressClick = true; const n = +c.dataset.n; ro ? viewEntry(note, n) : openPanel(note.id, n); }, 450);
+    }, {passive:true});
+    grid.addEventListener('touchmove', e => { const t = e.touches[0]; if(Math.hypot(t.clientX-xy[0], t.clientY-xy[1]) > 8) clearTimeout(lp); }, {passive:true});
+    ['touchend','touchcancel'].forEach(ev => grid.addEventListener(ev, () => clearTimeout(lp)));
+    paint(el, note);
+    return el;
+  }
+  /* ===== 도장 · 완성 연출 ===== */
+  const stamped = new Set();
+  function showStamp(note){
+    const el = $('#stamp');
+    el.innerHTML = `<svg viewBox="0 0 220 220" aria-hidden="true"><defs><filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.5"/></filter></defs>
+      <g filter="url(#rough)" fill="none" stroke="#e5484d" stroke-linecap="round">
+        <circle cx="110" cy="110" r="96" stroke-width="8"/><circle cx="110" cy="110" r="83" stroke-width="2.5"/>
+        <g fill="#e5484d" stroke="none" text-anchor="middle" font-weight="800">
+          <text x="110" y="74" font-size="15" letter-spacing="4">GOOD JOB</text>
+          <text x="110" y="124" font-size="33" font-weight="900">참 잘했어요</text>
+          <text x="110" y="161" font-size="18">★ 100 / 100 ★</text>
+          <text x="110" y="186" font-size="12">도장콩</text>
+        </g></g></svg><div class="stt">${esc(note.title || '목표')} 100번 달성!</div>`;
+    el.classList.add('show');
+    clearTimeout(showStamp.t); showStamp.t = setTimeout(() => el.classList.remove('show'), 2900);
+  }
+
+  /* ===== 캐릭터 키우기 ===== */
+  const FEED_STEPS = [0,3,12,25,40,60];
+  const FULL = 60;
+  const STAGE_NAMES = ['알','아기','어린이','쑥쑥이','반짝이','완성!'];
+  const INK = 'stroke="#191f28" stroke-width="2.2" fill="none" stroke-linecap="round"';
+  const faceSVG = (fy, s, noMouth) => {
+    const eyes = s === 5
+      ? `<path d="M-14 ${fy+1} q4.5 -5 9 0 M5 ${fy+1} q4.5 -5 9 0" ${INK}/>`
+      : `<circle cx="-9" cy="${fy}" r="3.3" fill="#191f28"/><circle cx="9" cy="${fy}" r="3.3" fill="#191f28"/><circle cx="-8" cy="${fy-1.2}" r="1.1" fill="#fff"/><circle cx="10" cy="${fy-1.2}" r="1.1" fill="#fff"/>`;
+    const mouth = noMouth ? '' : (s === 5
+      ? `<path d="M-6 ${fy+6} q6 10 12 0 z" fill="#ff6b81" stroke="#191f28" stroke-width="1.6" stroke-linejoin="round"/>`
+      : `<path d="M-4 ${fy+7} q4 4 8 0" ${INK}/>`);
+    return eyes + mouth + `<circle cx="-18" cy="${fy+7}" r="4" fill="#ff9fb2" opacity=".55"/><circle cx="18" cy="${fy+7}" r="4" fill="#ff9fb2" opacity=".55"/>`;
+  };
+  const leafP = (x,y,r,w) => `<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${w/2}" transform="rotate(${r} ${x} ${y})" fill="#8fdca0"/>`;
+  const CHARS = [
+    { name:'콩이', tint:'#fff3d6', line:'#e0b86a', fy:-1, sy:19,
+      body: s => {
+        const t = -30 - s*2;
+        let g = `<path d="M0 -22 L0 ${t}" stroke="#6cc58a" stroke-width="3.5" stroke-linecap="round"/>` + leafP(-8,t+3,25,8) + leafP(8,t+1,-25,8);
+        if(s === 4) g += `<ellipse cx="0" cy="${t-6}" rx="4.5" ry="6.5" fill="#ffb3c8"/>`;
+        if(s === 5){
+          for(let i=0;i<5;i++){ const a = i*72*Math.PI/180; g += `<circle cx="${(Math.sin(a)*7).toFixed(1)}" cy="${(t-5-Math.cos(a)*7).toFixed(1)}" r="5" fill="#ffb3c8"/>`; }
+          g += `<circle cx="0" cy="${t-5}" r="4" fill="#ffe08a"/>`;
+        }
+        return g + `<ellipse cx="0" cy="0" rx="28" ry="25" fill="#fff3d6" stroke="#e0b86a" stroke-width="2.5"/>`;
+      } },
+    { name:'삐약이', tint:'#fff6c9', line:'#f0c24a', fy:-5, sy:20, noMouth:true,
+      body: s => `<path d="M-4 -26 q-3 -9 -8 -8 M0 -26 l0 -11 M4 -26 q3 -9 8 -8" stroke="#f0c24a" stroke-width="3" fill="none" stroke-linecap="round"/>`
+        + `<ellipse cx="-28" cy="4" rx="7" ry="11" transform="rotate(20 -28 4)" fill="#ffeaa0" stroke="#f0c24a" stroke-width="2.5"/>`
+        + `<ellipse cx="28" cy="4" rx="7" ry="11" transform="rotate(-20 28 4)" fill="#ffeaa0" stroke="#f0c24a" stroke-width="2.5"/>`
+        + `<ellipse cx="0" cy="0" rx="29" ry="27" fill="#fff0a8" stroke="#f0c24a" stroke-width="2.5"/>`
+        + `<path d="M-5 2 L5 2 L0 9 z" fill="#ffb066" stroke="#ffb066" stroke-width="2" stroke-linejoin="round"/>` },
+    { name:'구름이', tint:'#eaf4ff', line:'#9cc8f7', fy:2, sy:24,
+      body: s => {
+        const cs = [[-17,6,14],[0,-4,19],[17,6,14],[0,10,17]];
+        return cs.map(([x,y,r]) => `<circle cx="${x}" cy="${y}" r="${r+2.5}" fill="#9cc8f7"/>`).join('')
+             + cs.map(([x,y,r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#f4f9ff"/>`).join('');
+      } },
+    { name:'별이', tint:'#fff3c2', line:'#f5c542', fy:5, sy:22,
+      body: s => {
+        const pts = [];
+        for(let i=0;i<10;i++){ const r = i%2 ? 17 : 33, a = (-90+i*36)*Math.PI/180; pts.push(`${(Math.cos(a)*r).toFixed(1)},${(Math.sin(a)*r+3).toFixed(1)}`); }
+        const P = pts.join(' ');
+        return `<polygon points="${P}" fill="#ffe58f" stroke="#f5c542" stroke-width="7" stroke-linejoin="round"/><polygon points="${P}" fill="#ffe58f" stroke="#ffe58f" stroke-width="3" stroke-linejoin="round"/>`;
+      } },
+    { name:'몽실곰', tint:'#f6e4cf', line:'#cfa57a', fy:-3, sy:21,
+      body: s => `<circle cx="-21" cy="-20" r="10" fill="#f3d9bd" stroke="#cfa57a" stroke-width="2.5"/><circle cx="21" cy="-20" r="10" fill="#f3d9bd" stroke="#cfa57a" stroke-width="2.5"/>`
+        + `<circle cx="-21" cy="-20" r="5" fill="#ffd9d0"/><circle cx="21" cy="-20" r="5" fill="#ffd9d0"/>`
+        + `<ellipse cx="0" cy="0" rx="29" ry="26" fill="#f6e4cf" stroke="#cfa57a" stroke-width="2.5"/>`
+        + `<ellipse cx="0" cy="7" rx="12" ry="8" fill="#fff8ee"/>` },
+    { name:'말랑토끼', tint:'#ffeef3', line:'#f3a9bf', fy:-1, sy:20,
+      body: s => `<ellipse cx="-12" cy="-38" rx="7" ry="17" fill="#fff0f4" stroke="#f3a9bf" stroke-width="2.5"/><ellipse cx="12" cy="-38" rx="7" ry="17" fill="#fff0f4" stroke="#f3a9bf" stroke-width="2.5"/>`
+        + `<ellipse cx="-12" cy="-37" rx="3" ry="11" fill="#ffc9d8"/><ellipse cx="12" cy="-37" rx="3" ry="11" fill="#ffc9d8"/>`
+        + `<ellipse cx="0" cy="0" rx="28" ry="25" fill="#fff0f4" stroke="#f3a9bf" stroke-width="2.5"/>` },
+    { name:'푸딩이', tint:'#ffeeb8', line:'#e8bd5a', fy:6, sy:23,
+      body: s => `<path d="M-27 4 q0 -33 27 -33 q27 0 27 33 q0 22 -27 22 q-27 0 -27 -22z" fill="#ffeeb8" stroke="#e8bd5a" stroke-width="2.5" stroke-linejoin="round"/>`
+        + `<path d="M-27 -2 q0 -27 27 -27 q27 0 27 27 q-9 6 -18 1 q-9 6 -18 0 q-9 5 -18 -1z" fill="#d9a066"/>`
+        + `<circle cx="0" cy="-32" r="4" fill="#ff9fb2"/>` },
+    { name:'냥이', tint:'#fff1e8', line:'#eab394', fy:0, sy:21,
+      body: s => `<path d="M-27 -12 L-23 -35 L-5 -24 z" fill="#ffe0cf" stroke="#eab394" stroke-width="2.5" stroke-linejoin="round"/><path d="M27 -12 L23 -35 L5 -24 z" fill="#ffe0cf" stroke="#eab394" stroke-width="2.5" stroke-linejoin="round"/>`
+        + `<ellipse cx="0" cy="0" rx="29" ry="25" fill="#fff1e8" stroke="#eab394" stroke-width="2.5"/>`
+        + `<path d="M-7 -23 v7 M0 -24 v8 M7 -23 v7" stroke="#eab394" stroke-width="2.5" stroke-linecap="round"/>` }
+  ];
+  function petSVG(ci, s){
+    const c = CHARS[ci], k = [1,.68,.78,.87,.94,1][s];
+    let g;
+    if(s === 0){
+      g = `<ellipse cx="0" cy="2" rx="22" ry="28" fill="${c.tint}" stroke="${c.line}" stroke-width="3"/>`
+        + `<circle cx="-8" cy="-12" r="3.5" fill="${c.line}" opacity=".35"/><circle cx="9" cy="-4" r="2.6" fill="${c.line}" opacity=".35"/><circle cx="-4" cy="14" r="3" fill="${c.line}" opacity=".35"/>`
+        + `<path d="M-21 6 l7 6 l6 -7 l7 7 l6 -6 l7 5 l8 -4" fill="none" stroke="${c.line}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+    }else{
+      g = c.body(s) + faceSVG(c.fy, s, c.noMouth);
+      if(s >= 2) g += `<g transform="translate(21 -19)"><path d="M0 0 l-9 -6 v12 z M0 0 l9 -6 v12 z" fill="#ffb3c8"/><circle r="2.6" fill="#ff8fb1"/></g>`;
+      if(s >= 3) g += `<path d="M-19 ${c.sy} q19 9 38 0" stroke="#ffb3c8" stroke-width="6" fill="none" stroke-linecap="round"/>`;
+    }
+    let sp = '';
+    if(s >= 4) sp += `<text x="12" y="26" font-size="13" fill="#ffd966">✦</text><text x="80" y="34" font-size="10" fill="#ffd966">✦</text>`;
+    if(s === 5) sp += `<text x="82" y="62" font-size="12" fill="#ffa4bb">♥</text><text x="8" y="60" font-size="10" fill="#ffa4bb">♥</text><text x="72" y="14" font-size="9" fill="#ffd966">✦</text>`;
+    return `<svg viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(50 60) scale(${k})">${g}</g>${sp}</svg>`;
+  }
+  const petStage = f => { let s = 0; FEED_STEPS.forEach((t,i) => { if(f >= t) s = i; }); return s; };
+  const getFed = i => Math.min(FULL, Math.max(0, +(state.pet.prog[i]) || 0));
+  const totalChecks = () => state.notes.reduce((a,n) => a + count(n), 0);
+  const petSpent = () => CHARS.reduce((a,_,i) => a + getFed(i), 0);
+  const petAvail = () => Math.max(0, totalChecks() - petSpent());
+  let petPick = false;
+  function normalizePet(){
+    let P = state.pet;
+    if(!P || typeof P !== 'object') P = state.pet = {};
+    if(!P.prog || typeof P.prog !== 'object'){
+      P.prog = {};
+      if(P.idx != null){ // 이전 버전(순서대로 키우기) 데이터 변환
+        const idx = Math.max(0, +P.idx || 0);
+        for(let i = 0; i < Math.min(idx, CHARS.length); i++) P.prog[i] = FULL;
+        if(idx < CHARS.length) P.prog[idx] = Math.min(FULL, Math.max(0, +P.fed || 0));
+        P.cur = idx < CHARS.length ? idx : null;
+      }else P.cur = null;
+      delete P.idx; delete P.fed;
+    }
+    CHARS.forEach((_,i) => { if(P.prog[i] != null) P.prog[i] = Math.min(FULL, Math.max(0, +P.prog[i] || 0)); });
+    P.cur = (P.cur != null && +P.cur >= 0 && +P.cur < CHARS.length) ? +P.cur : null;
+  }
+  function updateBadge(){
+    const b = $('#bd'); if(!b || !state.pet) return;
+    const open = CHARS.some((_,i) => getFed(i) < FULL);
+    b.textContent = (open && petAvail() > 0) ? String(petAvail()) : '';
+  }
+  function hopEl(el){ if(!el) return; el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop'); }
+  function renderPet(){
+    const P = state.pet;
+    if(P.cur == null || petPick){
+      const allDone = CHARS.every((_,i) => getFed(i) >= FULL);
+      const slots = CHARS.map((ch,i) => {
+        const f = getFed(i), d = f >= FULL;
+        return `<button class="slot ${P.cur === i ? 'cur' : ''}" data-i="${i}">${petSVG(i, petStage(f))}<div>${esc(ch.name)}</div><div class="sub">${d ? '완성 ✓' : f > 0 ? `${f} / ${FULL}` : '새 친구'}</div></button>`;
+      }).join('');
+      app.innerHTML = `<section class="hero"><p class="eyebrow">내 캐릭터</p><h2>${allDone ? '모든 친구를 키웠어요 🎉' : '함께할 친구를 골라주세요'}</h2></section>
+        <div class="dex">${slots}</div>
+        ${P.cur != null ? '<div style="text-align:center;margin-top:14px"><button class="btn gray" id="backPet">돌아가기</button></div>' : ''}`;
+      app.querySelectorAll('.slot').forEach(b => b.onclick = () => { P.cur = +b.dataset.i; petPick = false; save(); renderPet(); updateBadge(); });
+      if($('#backPet')) $('#backPet').onclick = () => { petPick = false; renderPet(); };
+      return;
+    }
+    const cur = P.cur, c = CHARS[cur], fed = getFed(cur), s = petStage(fed), avail = petAvail();
+    const done = fed >= FULL, nextT = FEED_STEPS[s+1];
+    const btns = done
+      ? '<button class="btn pri" id="swapPet">다른 친구 키우러 가기 →</button>'
+      : `<button class="btn pri" id="feed1" ${avail ? '' : 'disabled'}>🍬 1개 주기</button><button class="btn" id="feedAll" ${avail ? '' : 'disabled'}>모두 주기</button><button class="btn gray" id="swapPet">친구 바꾸기</button>`;
+    app.innerHTML = `
+      <section class="hero"><p class="eyebrow">내 캐릭터</p><h2>${done ? '완성했어요! 🎉' : '습관을 지키면 간식이 생겨요 🍬'}</h2></section>
+      <div class="petcard" style="--acc:#7fb5ff">
+        <div class="petstage" id="pStage">${petSVG(cur, s)}</div>
+        <h3>${esc(c.name)} · ${STAGE_NAMES[s]}</h3>
+        <div class="meta"><span>${fed} / ${FULL}</span><div class="bar"><i style="width:${fed/FULL*100}%"></i></div><span>${nextT ? `다음 성장까지 ${nextT-fed}개` : '다 컸어요'}</span></div>
+        <div class="stock">🍬 가진 간식 <b>${avail}개</b></div>
+        <div class="petbtns">${btns}</div>
+        <p class="sub" style="margin-top:12px">내 목표 칸을 체크할 때마다 간식 1개를 받아요.</p>
+      </div>`;
+    const stage = $('#pStage'); stage.onclick = () => hopEl(stage);
+    const feed = n => {
+      const k = Math.min(n, petAvail(), FULL - fed); if(k <= 0) return;
+      const before = petStage(fed); P.prog[cur] = fed + k; save();
+      const after = petStage(fed + k);
+      renderPet(); updateBadge(); hopEl($('#pStage'));
+      if(fed + k >= FULL) toast(`🎉 ${c.name} 완성!`);
+      else if(after > before) toast(`✨ ${c.name}, ${STAGE_NAMES[after]} 단계로 성장!`);
+    };
+    if($('#feed1')) $('#feed1').onclick = () => feed(1);
+    if($('#feedAll')) $('#feedAll').onclick = () => feed(FULL);
+    if($('#swapPet')) $('#swapPet').onclick = () => { petPick = true; renderPet(); };
+  }
+  function paint(el, note){
+    const total = count(note);
+    el.style.setProperty('--acc', colorOf(note.color));
+    el.classList.toggle('full', total === 100);
+    el.querySelectorAll('.cell').forEach(c => {
+      const n = c.dataset.n;
+      c.classList.toggle('on', !!note.checks[n]);
+      c.classList.toggle('has', hasEntry(note.entries[n]));
+      c.classList.toggle('sel', !!(sel && sel.noteId===note.id && sel.n==n));
+    });
+    $('.cnt', el).textContent = `${total} / 100`;
+    $('.pct', el).textContent = `${total}%`;
+    $('.bar i', el).style.width = total + '%';
+    $('.st', el).textContent = stats(note);
+  }
+  function refresh(id){
+    const note = getNote(id), el = document.querySelector(`.card[data-id="${id}"]`);
+    updateBadge();
+    if(note && el && view==='mine'){
+      paint(el, note);
+      const full = count(note) === 100;
+      if(full && !stamped.has(id)){ stamped.add(id); showStamp(note); } else if(!full) stamped.delete(id);
+      const chip = $('.chip', el);
+      chip.className = 'chip ' + (note.share ? 'acc' : '');
+      chip.textContent = `${note.share ? '👥' : '🔒'} ${SHARE[note.share]}`;
+    }
+  }
+  function toggle(note, n){
+    if(note.checks[n]) delete note.checks[n]; else note.checks[n] = Date.now();
+    save(); refresh(note.id);
+    if(sel && sel.noteId===note.id && sel.n===n) buildPanel();
+  }
+
+  /* ===== 시트 공통 ===== */
+  const panel = $('#panel'), sheetB = $('#sheetB'), backdrop = $('#backdrop');
+  function showBackdrop(on){ backdrop.classList.toggle('show', on); }
+  function closeAll(){
+    const prev = sel; sel = null;
+    panel.classList.remove('open'); sheetB.classList.remove('open'); showBackdrop(false);
+    if(prev) refresh(prev.noteId);
+  }
+  backdrop.onclick = closeAll;
+  document.addEventListener('keydown', e => { if(e.key==='Escape'){ closeAll(); $('#lightbox').style.display='none'; } });
+  $('#lightbox').onclick = () => $('#lightbox').style.display = 'none';
+  const zoom = src => { $('#lightbox img').src = src; $('#lightbox').style.display = 'flex'; };
+
+  /* ===== 기록 패널 ===== */
+  function openPanel(noteId, n){
+    sheetB.classList.remove('open');
+    const prev = sel; sel = { noteId, n };
+    if(prev) refresh(prev.noteId);
+    refresh(noteId);
+    buildPanel();
+    panel.classList.add('open');
+    showBackdrop(innerWidth <= 700);
+  }
+  function buildPanel(){
+    const note = getNote(sel.noteId), n = sel.n, en = note.entries[n] || {}, ts = note.checks[n];
+    panel.innerHTML = `
+      <div class="sh-head"><div><div class="sub">${esc(note.title || '제목 없는 목표')}</div><h3>${n}번째 기록</h3></div><button class="x" id="pClose" aria-label="닫기">✕</button></div>
+      <div class="row-sw"><div><b>완료</b><div class="sub">${ts ? `${fmtD(ts)}에 실행` : '아직 하지 않았어요'}</div></div><input type="checkbox" class="sw" id="pCheck" ${ts ? 'checked' : ''}></div>
+      <label class="lb">실행한 날짜</label>
+      <div class="row"><input type="date" class="in" id="pDate" value="${ts ? dstr(ts) : ''}"><button class="btn" id="pToday">오늘</button></div>
+      <label class="lb">한 줄 제목</label>
+      <input class="in" id="pTitle" maxlength="40" placeholder="예: 처음으로 10분 넘게 했다" value="${esc(en.title)}">
+      <label class="lb">기분</label>
+      <div class="moods" id="pMoods">${MOODS.map((m,i) => `<button data-i="${i}" class="${en.mood===i ? 'on' : ''}">${m}</button>`).join('')}</div>
+      <label class="lb">만족도</label>
+      <div class="stars" id="pStars">${[1,2,3,4,5].map(i => `<button data-i="${i}" class="${(en.rating||0) >= i ? 'on' : ''}">★</button>`).join('')}</div>
+      <div class="two">
+        <div><label class="lb">걸린 시간(분)</label><input type="number" min="0" inputmode="numeric" class="in" id="pMin" value="${en.minutes ?? ''}"></div>
+        <div><label class="lb">장소</label><input class="in" id="pPlace" maxlength="30" value="${esc(en.place)}"></div>
+      </div>
+      <label class="lb">메모 · 일기</label>
+      <textarea class="in" id="pText" rows="6" placeholder="이번엔 어땠나요?">${esc(en.text)}</textarea>
+      <label class="lb">사진</label>
+      <div class="photos" id="pPhotos"></div>
+      <button class="btn" id="pAddPhoto">📷 사진 추가</button><input type="file" id="pFile" accept="image/*" multiple hidden>
+      <div class="row-sw" style="margin-top:18px"><div><b>친구에게 공개</b><div class="sub">${note.share===2 ? '이 목표는 기록 공유 중이에요 (사진은 공유되지 않아요)' : '목표 설정에서 "기록도 공유"로 바꿔야 적용돼요'}</div></div><input type="checkbox" class="sw" id="pPub" ${en.pub ? 'checked' : ''}></div>
+      <button class="btn danger full" id="pClear" style="margin-top:18px">이 기록 지우기</button>`;
+
+    const ens = () => { const e = note.entries[n] ||= {}; e.photos ||= []; return e; };
+    const touch = () => { save(); refresh(note.id); };
+    const doneUI = () => {
+      const t = note.checks[n];
+      $('#pCheck').checked = !!t; $('#pDate').value = t ? dstr(t) : '';
+      $('#pCheck').previousElementSibling.querySelector('.sub').textContent = t ? `${fmtD(t)}에 실행` : '아직 하지 않았어요';
+    };
+    $('#pClose').onclick = closeAll;
+    $('#pCheck').onchange = e => { if(e.target.checked) note.checks[n] = Date.now(); else delete note.checks[n]; doneUI(); touch(); };
+    $('#pDate').onchange = e => { if(e.target.value) note.checks[n] = pd(e.target.value); else delete note.checks[n]; doneUI(); touch(); };
+    $('#pToday').onclick = () => { note.checks[n] = Date.now(); doneUI(); touch(); };
+    $('#pTitle').oninput = e => { ens().title = e.target.value; touch(); };
+    $('#pPlace').oninput = e => { ens().place = e.target.value; touch(); };
+    $('#pText').oninput = e => { ens().text = e.target.value; touch(); };
+    $('#pMin').oninput = e => { ens().minutes = e.target.value === '' ? null : Math.max(0, +e.target.value); touch(); };
+    $('#pMoods').onclick = e => {
+      const b = e.target.closest('button'); if(!b) return;
+      const i = +b.dataset.i, x = ens(); x.mood = x.mood === i ? null : i;
+      $('#pMoods').querySelectorAll('button').forEach(k => k.classList.toggle('on', +k.dataset.i === x.mood)); touch();
+    };
+    $('#pStars').onclick = e => {
+      const b = e.target.closest('button'); if(!b) return;
+      const i = +b.dataset.i, x = ens(); x.rating = x.rating === i ? 0 : i;
+      $('#pStars').querySelectorAll('button').forEach(k => k.classList.toggle('on', +k.dataset.i <= x.rating)); touch();
+    };
+    $('#pPub').onchange = e => { ens().pub = e.target.checked; save(); if(e.target.checked && note.share !== 2) toast('목표 설정에서 "기록도 공유"를 선택해야 친구에게 보여요'); };
+    $('#pAddPhoto').onclick = () => $('#pFile').click();
+    $('#pFile').onchange = async e => {
+      const x = ens();
+      for(const f of e.target.files){ try{ x.photos.push(await shrink(f)); }catch(err){ toast('사진을 불러오지 못했어요'); } }
+      e.target.value = ''; touch(); drawPhotos();
+    };
+    $('#pClear').onclick = () => { if(confirm('이 칸의 기록(메모·사진 등)을 지울까요? 체크 상태는 유지돼요.')){ delete note.entries[n]; touch(); buildPanel(); } };
+    function drawPhotos(){
+      const box = $('#pPhotos'); box.innerHTML = '';
+      ((note.entries[n] || {}).photos || []).forEach((src, i) => {
+        const d = document.createElement('div'); d.className = 'ph';
+        d.innerHTML = '<img alt="첨부 사진"><button aria-label="사진 삭제">✕</button>';
+        $('img', d).src = src; $('img', d).onclick = () => zoom(src);
+        $('button', d).onclick = () => { note.entries[n].photos.splice(i,1); touch(); drawPhotos(); };
+        box.appendChild(d);
+      });
+    }
+    drawPhotos();
+  }
+  function shrink(file, max=1000){
+    return new Promise((res, rej) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const r = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width*r); c.height = Math.round(img.height*r);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', .8));
+      };
+      img.onerror = rej; img.src = url;
+    });
+  }
+
+  /* ===== 목표 설정 시트 ===== */
+  function openSettings(id){
+    const note = getNote(id); if(!note) return;
+    panel.classList.remove('open');
+    const prev = sel; sel = null; if(prev) refresh(prev.noteId);
+    sheetB.innerHTML = `
+      <div class="sh-head"><div><div class="sub">목표 설정</div><h3>${esc(note.title || '제목 없는 목표')}</h3></div><button class="x" id="sClose">✕</button></div>
+      <label class="lb">색상</label>
+      <div class="colors" id="sColors">${COLORS.map((c,i) => `<button data-i="${i}" style="background:${c}" class="${note.color===i ? 'on' : ''}" aria-label="색 ${i+1}"></button>`).join('')}</div>
+      <label class="lb">시작한 날</label>
+      <input type="date" class="in" id="sStart" value="${note.start || ''}">
+      <label class="lb">공유 범위</label>
+      <label class="opt ${note.share===0 ? 'on' : ''}"><input type="radio" name="sh" value="0" ${note.share===0 ? 'checked' : ''}><div><b>🔒 나만 보기</b><div class="sub">링크를 만들 수 없어요</div></div></label>
+      <label class="opt ${note.share===1 ? 'on' : ''}"><input type="radio" name="sh" value="1" ${note.share===1 ? 'checked' : ''}><div><b>👥 진도만 공유</b><div class="sub">목표 이름과 체크 현황만 보여요</div></div></label>
+      <label class="opt ${note.share===2 ? 'on' : ''}"><input type="radio" name="sh" value="2" ${note.share===2 ? 'checked' : ''}><div><b>👥 기록도 공유</b><div class="sub">"친구에게 공개"를 켠 기록만 보여요 (사진 제외)</div></div></label>
+      <button class="btn pri full" id="sLink" style="margin-top:8px" ${note.share ? '' : 'disabled'}>🔗 공유 링크 보내기</button>
+      <div class="sub" style="margin-top:8px;line-height:1.6">친구는 보기만 할 수 있어요. 링크는 보낸 시점의 스냅샷이라, 새 기록을 보여주려면 링크를 다시 보내주세요.</div>
+      <button class="btn danger full" id="sDel" style="margin-top:28px">이 목표 삭제</button>`;
+    $('#sClose').onclick = closeAll;
+    $('#sColors').onclick = e => {
+      const b = e.target.closest('button'); if(!b) return;
+      note.color = +b.dataset.i; save(); refresh(id);
+      $('#sColors').querySelectorAll('button').forEach(k => k.classList.toggle('on', +k.dataset.i === note.color));
+    };
+    $('#sStart').onchange = e => { note.start = e.target.value || null; save(); };
+    sheetB.querySelectorAll('input[name=sh]').forEach(r => r.onchange = () => {
+      note.share = +r.value; save(); refresh(id);
+      sheetB.querySelectorAll('.opt').forEach(o => o.classList.toggle('on', $('input', o).checked));
+      $('#sLink').disabled = !note.share;
+    });
+    $('#sLink').onclick = async () => {
+      const url = await makeLink(note); if(!url) return;
+      const data = { title: '도장콩', text: `${state.me}님의 도장콩 목표 "${note.title || '100번 도전'}"`, url };
+      try{ if(navigator.share){ await navigator.share(data); return; } }catch(e){ if(e.name === 'AbortError') return; }
+      try{ await navigator.clipboard.writeText(url); toast('링크를 복사했어요'); }
+      catch(e){ prompt('이 링크를 복사해서 친구에게 보내주세요', url); }
+    };
+    $('#sDel').onclick = () => {
+      if(confirm('이 목표와 모든 기록을 삭제할까요? 되돌릴 수 없어요.')){ state.notes = state.notes.filter(x => x.id !== id); save(); closeAll(); render(); }
+    };
+    sheetB.classList.add('open'); showBackdrop(true);
+  }
+
+  /* ===== 친구 기록 보기 (읽기 전용) ===== */
+  function viewEntry(f, n){
+    const en = f.entries[n], ts = f.checks[n];
+    if(!ts && !hasEntry(en)) return;
+    panel.classList.remove('open');
+    const line = (k, v) => v ? `<div class="view-line"><small>${k}</small>${v}</div>` : '';
+    sheetB.innerHTML = `
+      <div class="sh-head"><div><div class="sub">${esc(f.by)}님 · ${esc(f.title || '제목 없는 목표')}</div><h3>${n}번째 기록</h3></div><button class="x" id="sClose">✕</button></div>
+      ${line('실행한 날짜', ts ? fmtD(ts) : '')}
+      ${en ? line('한 줄 제목', esc(en.title)) + line('기분', en.mood != null ? MOODS[en.mood] || '' : '') + line('만족도', en.rating ? '★'.repeat(en.rating) : '')
+           + line('걸린 시간', en.minutes ? `${esc(en.minutes)}분` : '') + line('장소', esc(en.place))
+           + line('메모', en.text ? `<div class="view-text">${esc(en.text)}</div>` : '') : ''}
+      ${!en ? '<div class="sub" style="margin-top:14px">공개된 기록이 없어요.</div>' : ''}`;
+    $('#sClose').onclick = closeAll;
+    sheetB.classList.add('open'); showBackdrop(true);
+  }
+
+  /* ===== 공유 링크 (서버 없이, 링크에 데이터를 담음) ===== */
+  const b64u = bytes => { let s = ''; bytes.forEach(b => s += String.fromCharCode(b)); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); };
+  const unb64u = str => { str = str.replace(/-/g,'+').replace(/_/g,'/'); while(str.length % 4) str += '='; return Uint8Array.from(atob(str), c => c.charCodeAt(0)); };
+  async function enc(o){
+    const raw = new TextEncoder().encode(JSON.stringify(o));
+    if(window.CompressionStream){
+      const s = new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'));
+      return 'g' + b64u(new Uint8Array(await new Response(s).arrayBuffer()));
+    }
+    return 'p' + b64u(raw);
+  }
+  async function dec(code){
+    let raw = unb64u(code.slice(1));
+    if(code[0] === 'g'){
+      const s = new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'));
+      raw = new Uint8Array(await new Response(s).arrayBuffer());
+    }
+    return JSON.parse(new TextDecoder().decode(raw));
+  }
+  async function sendLink(url, text){
+    const data = { title:'도장콩', text, url };
+    try{ if(navigator.share){ await navigator.share(data); return; } }catch(e){ if(e.name === 'AbortError') return; }
+    try{ await navigator.clipboard.writeText(url); toast('링크를 복사했어요'); }
+    catch(e){ prompt('이 링크를 복사해서 친구에게 보내주세요', url); }
+  }
+  async function makeLinkAll(){
+    if(location.protocol === 'file:'){ toast('웹에 배포한 주소에서만 공유 링크를 만들 수 있어요'); return null; }
+    const list = state.notes.filter(n => n.share > 0);
+    if(!list.length){ toast('공유 범위를 정한 목표가 없어요. 목표의 ⋯에서 골라주세요'); return null; }
+    if(!state.me){
+      const v = prompt('친구에게 보일 내 이름(닉네임)을 입력해 주세요');
+      if(!v || !v.trim()) return null;
+      state.me = v.trim().slice(0,12); save();
+    }
+    const g = list.map(n => {
+      const o = { id:n.id, t:n.title, c:n.color, s:n.start, k:n.checks, lv:n.share };
+      if(n.share === 2){ o.e = {}; for(const [i, en] of Object.entries(n.entries)){ if(en.pub){ const { photos, pub, ...rest } = en; o.e[i] = rest; } } }
+      return o;
+    });
+    return location.origin + location.pathname + '#s=' + await enc({ v:2, by:state.me, g });
+  }
+  async function makeLink(note){
+    if(location.protocol === 'file:'){ toast('웹에 배포한 주소에서만 공유 링크를 만들 수 있어요'); return null; }
+    if(!state.me){
+      const v = prompt('친구에게 보일 내 이름(닉네임)을 입력해 주세요');
+      if(!v || !v.trim()) return null;
+      state.me = v.trim().slice(0,12); save();
+    }
+    const p = { v:1, id:note.id, by:state.me, t:note.title, c:note.color, s:note.start, k:note.checks, lv:note.share };
+    if(note.share === 2){
+      p.e = {};
+      for(const [n, en] of Object.entries(note.entries)){
+        if(en.pub){ const { photos, pub, ...rest } = en; p.e[n] = rest; }
+      }
+    }
+    return location.origin + location.pathname + '#s=' + await enc(p);
+  }
+  async function importCode(code){
+    const p = await dec(code);
+    const list = (p && p.v === 2) ? (p.g || []).map(g => ({ ...g, by:p.by })) : (p && p.v === 1) ? [p] : [];
+    let added = false, any = false;
+    for(const q of list){
+      if(!q || !q.k || typeof q.k !== 'object') continue;
+      any = true;
+      const key = (q.by || '') + ':' + q.id;
+      const k = {}; for(const [n, t] of Object.entries(q.k)) if(+n >= 1 && +n <= 100 && Number.isFinite(+t)) k[n] = +t;
+      const f = { key, id:key, by:String(q.by || '친구').slice(0,12), title:String(q.t || '').slice(0,60), color:Number(q.c)||0, start:q.s||null, checks:k, entries:q.e || {}, lv:q.lv || 1, updated:Date.now() };
+      const i = state.friends.findIndex(x => x.key === key);
+      if(i >= 0) state.friends[i] = f; else { state.friends.push(f); added = true; }
+    }
+    if(!any) throw new Error('bad');
+    return added ? 'a' : 'u';
+  }
+  async function handleHash(){
+    if(!location.hash.startsWith('#s=')) return;
+    const code = location.hash.slice(3);
+    history.replaceState(null, '', location.pathname + location.search);
+    try{ const r = await importCode(code); save(); view = 'friends'; render(); toast(r==='u' ? '친구 목표를 업데이트했어요' : '친구 목표를 추가했어요'); }
+    catch(e){ toast('공유 링크를 읽지 못했어요'); }
+  }
+
+  /* ===== 상단/하단 버튼 ===== */
+  $('#tabMine').onclick = () => { view = 'mine'; closeAll(); render(); };
+  $('#tabPet').onclick = () => { view = 'pet'; closeAll(); render(); };
+  $('#tabFriends').onclick = () => { view = 'friends'; closeAll(); render(); };
+  $('#addNote').onclick = () => {
+    state.notes.push(newNote()); save(); render();
+    const ins = document.querySelectorAll('.goal'); ins[ins.length-1].focus();
+  };
+  $('#meBtn').onclick = () => {
+    const v = prompt('친구에게 보일 내 이름(닉네임)', state.me || '');
+    if(v !== null){ state.me = v.trim().slice(0,12); save(); toast('저장했어요'); }
+  };
+  $('#exportBtn').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(state)], {type:'application/json'}));
+    a.download = `100-challenge-backup-${dstr(Date.now())}.json`; a.click(); URL.revokeObjectURL(a.href);
+  };
+  $('#importBtn').onclick = () => $('#importFile').click();
+  $('#importFile').onchange = async e => {
+    const f = e.target.files[0]; if(!f) return;
+    try{
+      const d = JSON.parse(await f.text()); if(!Array.isArray(d.notes)) throw 0;
+      if(confirm('현재 데이터를 백업 파일 내용으로 바꿀까요?')){ state = d; normalize(); closeAll(); save(); render(); toast('불러왔어요'); }
+    }catch(err){ toast('올바른 백업 파일이 아니에요'); }
+    e.target.value = '';
+  };
+  let dip;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); dip = e; $('#installBtn').hidden = false; });
+  $('#installBtn').onclick = async () => { if(dip){ dip.prompt(); await dip.userChoice; dip = null; $('#installBtn').hidden = true; } };
+  addEventListener('hashchange', handleHash);
+
+  if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+  /* ===== 시작 ===== */
+  load().then(() => {
+    normalize();
+    state.notes.forEach(n => { if(count(n) === 100) stamped.add(n.id); });
+    if(!state.notes.length) state.notes.push(newNote());
+    render();
+    handleHash();
+  });
+})();
+</script>
+</body>
+</html>
